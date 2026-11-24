@@ -14,7 +14,7 @@ from content_restriction_cli import cli
 from extensions import db
 from migration_bootstrap import (MIGRATIONS_DIRECTORY, create_migration_app,
                                  phase21_metadata, phase22_metadata, schema_contract_differences)
-from models import AppUser, Band, BandMembership, ContentRestriction, Song
+from models import AppUser, BandMembership, ContentRestriction, Song
 from tenant_backfill import apply as backfill
 from tests.test_data_api_security_migration import private_pg17  # noqa: F401
 
@@ -68,19 +68,23 @@ def _upgrade_and_verify(app, *, postgres=False):
                             status='active', email_verified=True, is_platform_admin=True)
             writer = AppUser(supabase_user_id='restriction-writer-fixture', email='writer@example.invalid',
                              status='active', email_verified=True)
-            band = Band(name='Preserved', slug='restriction-preserved', default_visibility='PUBLIC')
-            db.session.add_all((actor, writer, band))
+            db.session.add_all((actor, writer))
             db.session.flush()
             # This is the immutable revision-22 database; avoid an ORM INSERT
-            # that would include nullable columns introduced after revision 22.
+            # that would include columns introduced after revision 22.
+            revision22 = phase22_metadata()
+            band_table = revision22.tables['band']
+            band_id = db.session.execute(band_table.insert().values(
+                name='Preserved', slug='restriction-preserved', default_visibility='PUBLIC',
+            ).returning(band_table.c.id)).scalar_one()
             membership_id = db.session.execute(BandMembership.__table__.insert().values(
-                band_id=band.id, user_id=writer.id, role='owner', status='active',
+                band_id=band_id, user_id=writer.id, role='owner', status='active',
             ).returning(BandMembership.id)).scalar_one()
-            song_table = phase22_metadata().tables['song']
+            song_table = revision22.tables['song']
             song_id = db.session.execute(song_table.insert().values(
-                band_id=band.id, created_by_membership_id=membership_id, title='Preserved', artist='Fixture',
+                band_id=band_id, created_by_membership_id=membership_id, title='Preserved', artist='Fixture',
             ).returning(song_table.c.id)).scalar_one()
-            item = ContentRestriction(band_id=band.id, resource_type='song', resource_id=song_id,
+            item = ContentRestriction(band_id=band_id, resource_type='song', resource_id=song_id,
                                       case_ref=str(uuid.uuid4()), reason_code='privacy', state='active',
                                       created_by_user_id=actor.id, created_at=now)
             db.session.add(item)
@@ -91,7 +95,7 @@ def _upgrade_and_verify(app, *, postgres=False):
                 # target before verifying v22's own rollback protection.
                 upgrade(revision='head', directory=str(MIGRATIONS_DIRECTORY))
                 arguments = ['--database-url', app.config['SQLALCHEMY_DATABASE_URI'],
-                             '--actor-user-id', str(actor.id), '--band-id', str(band.id),
+                             '--actor-user-id', str(actor.id), '--band-id', str(band_id),
                              '--resource-type', 'song', '--resource-id', str(song_id),
                              '--case-ref', item.case_ref, '--action', 'release']
                 preview = CliRunner().invoke(cli, arguments)
@@ -114,7 +118,7 @@ def _upgrade_and_verify(app, *, postgres=False):
                 db.session.commit()
                 db.session.expire_all()
                 assert db.session.get(ContentRestriction, item.id).created_by_user_id is None
-                assert is_restricted(Song(id=song_id, band_id=band.id))
+                assert is_restricted(Song(id=song_id, band_id=band_id))
             # The ORM reads above start an implicit transaction. Release its
             # connection before Alembic requests ACCESS EXCLUSIVE on this table.
             db.session.remove()
