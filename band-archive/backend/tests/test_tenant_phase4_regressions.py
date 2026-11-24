@@ -15,9 +15,9 @@ from app import create_app
 from config import TestingConfig
 from extensions import db
 from media_processing import create_media, save_media_and_start
-from migration_bootstrap import MIGRATIONS_DIRECTORY, create_migration_app
+from migration_bootstrap import MIGRATIONS_DIRECTORY, create_migration_app, phase4_metadata
 from models import (
-    Announcement, AppUser, Band, BandMembership, Comment, GalleryImage, Media,
+    Announcement, AppUser, BandMembership, Comment, GalleryImage, Media,
     MediaVote, MultipartUploadSession, PersonalLog,
     PersonalLogMultipartUploadSession, Rehearsal, Song, SongSuggestion, SongVote,
 )
@@ -246,6 +246,13 @@ def _insert_legacy_song_core():
     return song_id, legacy_band_id
 
 
+def _insert_other_band(slug):
+    band_table = phase4_metadata().tables['band']
+    return db.session.execute(band_table.insert().values(
+        name='other', slug=slug, default_visibility='PUBLIC', storage_quota_bytes=1,
+    ).returning(band_table.c.id)).scalar_one()
+
+
 def _insert_legacy_member_core():
     """Insert only v05 columns; Member's current ORM mapping is newer."""
     legacy_band_id = db.session.execute(text(
@@ -410,15 +417,14 @@ def test_relationship_validator_rejects_cross_band_targets(tmp_path, label, stat
             )
             db.session.add_all((vote, media_vote, session))
             db.session.commit()
-            other = Band(name='other', slug=f'other-{label}', default_visibility='PUBLIC', storage_quota_bytes=1)
-            db.session.add(other)
+            other_id = _insert_other_band(f'other-{label}')
             db.session.commit()
             target_id = {
                 'media/song': media.id, 'log/member': log.id, 'rehearsal/song': rehearsal_id,
                 'song vote': vote.id, 'media vote': media_vote.id, 'upload target': session.id,
                 'upload rehearsal': session.id,
             }[label]
-            db.session.execute(text(statement), {'other': other.id, 'id': target_id})
+            db.session.execute(text(statement), {'other': other_id, 'id': target_id})
             db.session.commit()
             defects, _ = _validate_relationships(db.session.connection(), song_band_id)
             assert any(item['relationship'] == expected for item in defects)
@@ -438,8 +444,8 @@ def test_relationship_validator_rejects_comment_scope_and_cross_band_creator(tmp
             comment.set_password('password')
             db.session.add(comment)
             user = AppUser(supabase_user_id='other-user', email='other@example.test')
-            other = Band(name='other', slug='other-creator', default_visibility='PUBLIC', storage_quota_bytes=1)
-            db.session.add_all((user, other))
+            other_id = _insert_other_band('other-creator')
+            db.session.add(user)
             db.session.commit()
             # This fixture deliberately stops at historical revision 05. The
             # current ORM includes later columns, so insert only the columns
@@ -450,10 +456,10 @@ def test_relationship_validator_rejects_comment_scope_and_cross_band_creator(tmp
                 '(band_id, user_id, role, status, requested_at, approved_at, left_at, acted_by_user_id) '
                 'VALUES (:band_id, :user_id, :role, :status, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, NULL, NULL) '
                 'RETURNING id'
-            ), {'band_id': other.id, 'user_id': user.id, 'role': 'owner', 'status': 'active'}).scalar_one()
+            ), {'band_id': other_id, 'user_id': user.id, 'role': 'owner', 'status': 'active'}).scalar_one()
             db.session.commit()
             db.session.execute(text('UPDATE comment SET band_id=:other WHERE id=:id'),
-                               {'other': other.id, 'id': comment.id})
+                               {'other': other_id, 'id': comment.id})
             db.session.execute(text('UPDATE song SET created_by_membership_id=:membership WHERE id=:id'),
                                {'membership': membership_id, 'id': song_id})
             db.session.commit()
