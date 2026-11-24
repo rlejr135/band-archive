@@ -67,11 +67,20 @@ export const BandThemeControl = ({ band, api, onSaved }) => {
     }}>
       <form className="workspace-form" onSubmit={save} aria-busy={saving}>
         <h2 id={titleId}>밴드 테마 변경</h2>
-        <label>테마
-          <select value={draft} onChange={(event) => setDraft(event.target.value)} disabled={saving} autoFocus>
-            {BAND_THEMES.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-          </select>
-        </label>
+        <fieldset className="band-theme-palette" disabled={saving}>
+          <legend>테마 색상</legend>
+          <div className="band-theme-swatches">
+            {BAND_THEMES.map(({ id, name }) => (
+              <label key={id} className="ui-action-btn band-theme-option">
+                <input type="radio" name={titleId} value={id} aria-label={name}
+                  checked={draft === id} onChange={() => setDraft(id)} autoFocus={theme === id} />
+                <span className="band-theme-swatch" data-band-theme={id} aria-hidden="true">
+                  {draft === id && <span className="band-theme-check">✓</span>}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <p className="workspace-muted">{BAND_THEMES.find(({ id }) => id === draft)?.description}</p>
         {error && <p className="workspace-error" role="alert">{error}</p>}
         <div className="form-actions">

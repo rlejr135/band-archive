@@ -58,6 +58,40 @@
 }
 .band-theme-dialog::backdrop { background: #101016a8; }
 .band-theme-dialog h2 { margin-top: 0; }
+.band-theme-palette { margin: 0; min-inline-size: 0; }
+.band-theme-swatches {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.workspace-form .band-theme-option { display: block; position: relative; min-width: 0; padding: 4px; cursor: pointer; }
+.band-theme-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.band-theme-option:has(input:checked) { border-color: var(--color-accent); }
+.band-theme-option:has(input:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.band-theme-option:has(input:disabled) { opacity: .6; cursor: not-allowed; }
+.band-theme-swatch {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-default);
+  background: linear-gradient(115deg, var(--hero-ground) 0 55%, var(--color-accent) 55% 82%, var(--color-surface) 82%);
+}
+.band-theme-check {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--color-text);
+  color: var(--color-background);
+  line-height: 1;
+}
 .band-theme-control > button { white-space: nowrap; }
 .band-theme-status {
   position: absolute;

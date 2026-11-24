@@ -80,12 +80,15 @@ test('band theme starts at Signal Live and saves only the server-authorized band
     const rootTheme = () => view.container.querySelector('.band-workspace')?.getAttribute('data-band-theme');
     const trigger = await view.findByRole('button', { name: '밴드 테마' });
     const open = () => fireEvent.click(trigger);
-    const choose = (theme) => fireEvent.change(view.getByLabelText('테마'), { target: { value: theme } });
+    const radio = (theme) => view.getAllByRole('radio').find(({ value }) => value === theme);
+    const choose = (theme) => fireEvent.click(radio(theme));
     const save = () => fireEvent.click(view.getByRole('button', { name: '저장', exact: true }));
     assert.equal(rootTheme(), 'signal');
     open();
-    assert.equal(view.getAllByRole('option').length, 6);
+    assert.equal(view.getAllByRole('radio').length, 6);
+    assert.equal(radio('signal').checked, true);
     choose('grid');
+    assert.equal(radio('grid').checked, true);
     fireEvent.click(view.getByRole('button', { name: '취소' }));
     assert.equal(writes.length, 0);
     assert.equal(rootTheme(), 'signal');
