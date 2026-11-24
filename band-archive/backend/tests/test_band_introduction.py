@@ -39,7 +39,7 @@ def test_introduction_is_bounded_audience_scoped_and_carries_only_viewer_state(
     assert visitor.status_code == 200
     data = visitor.get_json()['introduction']
     assert data['band'] == {
-        'id': data['band']['id'], 'name': 'Band B', 'slug': 'band-b', 'description': None,
+        'id': data['band']['id'], 'name': 'Band B', 'slug': 'band-b', 'description': None, 'theme': 'signal',
     }
     assert data['stats'] == {'total_songs': 1}
     assert data['song_count_scope'] == 'PUBLIC'

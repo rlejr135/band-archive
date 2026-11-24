@@ -51,6 +51,7 @@ PHASE23_REVISION = '20261023_23'
 PHASE24_REVISION = '20261024_24'
 PHASE25_REVISION = '20261114_25'
 PHASE26_REVISION = '20261115_26'
+PHASE27_REVISION = '20261124_27'
 ALEMBIC_VERSION_TABLE = 'alembic_version'
 DATA_API_MANAGED_TABLES_PHASE13 = (
     'alembic_version', 'announcement', 'app_user', 'audit_event', 'auth_bootstrap_state', 'band',
@@ -173,6 +174,7 @@ def _current_historical_metadata():
         if table.name != 'public_archive_like':
             table.to_metadata(metadata)
     metadata.tables['song']._columns.remove(metadata.tables['song'].c.public_override)
+    metadata.tables['band']._columns.remove(metadata.tables['band'].c.theme)
     return _remove_featured_media_index(metadata)
 
 
@@ -625,6 +627,7 @@ def _restore_pre_phase4_band(metadata):
     band = metadata.tables['band']
     band.c.created_by_user_id.nullable = False
     band._columns.remove(band.c.is_legacy_import)
+    band._columns.remove(band.c.theme)
 
 
 def _normalize_type(column_type, dialect):
@@ -1989,9 +1992,11 @@ def metadata_for_recorded_revision(revision):
         return phase23_metadata()
     if revision == PHASE24_REVISION:
         return phase24_metadata()
-    if revision == PHASE25_REVISION:
+    if revision in {PHASE25_REVISION, PHASE26_REVISION}:
         metadata = phase24_metadata()
         metadata.tables['song'].append_column(db.metadata.tables['song'].c.public_override._copy())
+        if revision == PHASE26_REVISION:
+            db.metadata.tables['public_archive_like'].to_metadata(metadata)
         return metadata
     if revision == migration_head_revision():
         return db.metadata

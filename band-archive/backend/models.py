@@ -76,6 +76,7 @@ class Band(db.Model):
     name = db.Column(db.String(120), nullable=False)
     slug = db.Column(db.String(80), nullable=False, unique=True)
     description = db.Column(db.Text, nullable=True)
+    theme = db.Column(db.String(16), nullable=False, default='signal', server_default='signal')
     default_visibility = db.Column(db.String(20), nullable=False,
                                    default='PUBLIC', server_default='PUBLIC')
     member_roster_public = db.Column(db.Boolean, nullable=False, default=True, server_default='1')

@@ -7,6 +7,7 @@ import BandActivityDashboard from '../dashboard/BandActivityDashboard.jsx';
 import AvailabilityCalendar from './AvailabilityCalendar.jsx';
 import { createAuthenticatedApiClient } from '../../services/authApiClient.js';
 import { bandWorkspacePaths } from '../../services/bandWorkspaceApi.js';
+import { normalizeBandTheme } from '../../services/bandThemes.js';
 import { safeExternalHttpUrl } from '../../services/safeExternalUrl.js';
 import './BandPlacePicker.css';
 import { MembersWorkspace } from './members/MembersWorkspace.jsx';
@@ -21,7 +22,9 @@ import { requestOptions } from './workspaceReadSupport.js';
 import UploadCenter from '../common/UploadCenter.jsx';
 import MediaPlayer from '../common/MediaPlayer.jsx';
 import { createWorkspaceRequestGate, WorkspacePaintGate, workspaceIdentityKey } from './workspaceRouteState.js';
+import { BandThemeControl } from './BandThemeControl.jsx';
 import './BandWorkspace.css';
+import './BandThemes.css';
 import { SongWorkspace } from './songs/SongWorkspace.jsx';
 import { RehearsalWorkspace } from './rehearsals/RehearsalWorkspace.jsx';
 
@@ -131,13 +134,19 @@ export const BandWorkspace = () => {
   const value = { band: state.band, api, workspaceKey: `${state.band.id}:${user?.id || 'visitor'}` };
   const logoUrl = safeExternalHttpUrl(state.band.logo?.url);
   const logoFailed = failedLogoKey === `${routeKey}:${state.band.logo?.gallery_image_id ?? 'missing'}:${state.band.logo?.url || ''}`;
+
+  const applySavedTheme = (theme) => setState((previous) => previous.band?.id === state.band.id && previous.band.slug === bandSlug
+    ? { ...previous, band: { ...previous.band, theme } }
+    : previous);
+
   return <WorkspaceContext.Provider value={value}>
-    <div className="band-workspace">
+    <div className="band-workspace" data-band-theme={normalizeBandTheme(state.band.theme)}>
       <header className="workspace-header">
         <button className="workspace-brand" onClick={() => navigate(`/bands/${encodeURIComponent(state.band.slug)}`)}>
           {logoUrl && !logoFailed ? <img src={logoUrl} alt={`${state.band.name} 로고`} onError={refreshLogo} /> : <span className="workspace-brand-mark" aria-hidden="true">♫</span>}<span>{state.band.name}<small> Archive</small></span>
         </button>
         <div className="workspace-actions">
+          <BandThemeControl key={value.workspaceKey} band={state.band} api={api} onSaved={applySavedTheme} />
           <UploadCenter />
           <HeaderActions currentSlug={state.band.slug} />
         </div>

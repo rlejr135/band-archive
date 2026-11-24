@@ -60,7 +60,8 @@ def render_introduction(scope, band):
             band_id=band.id, user_id=scope.audience.user_id,
         ).scalar()
     return {
-        'band': {'id': band.id, 'name': band.name, 'slug': band.slug, 'description': band.description},
+        'band': {'id': band.id, 'name': band.name, 'slug': band.slug,
+                 'description': band.description, 'theme': band.theme},
         'featured_gallery': featured_gallery,
         'stats': {'total_songs': total_songs},
         'song_count_scope': 'MEMBERS' if scope.is_member else 'PUBLIC',

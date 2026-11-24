@@ -44,6 +44,78 @@ const ReadOnlyApp = ({ entry, authValue, bandValue = { activeBands: [] } }) => c
   ),
 );
 
+test('band theme starts at Signal Live and saves only the server-authorized band without leaking across switches', async () => {
+  await load();
+  const previousFetch = globalThis.fetch;
+  const dialogPrototype = dom.window.HTMLDialogElement.prototype;
+  const showModal = dialogPrototype.showModal;
+  const close = dialogPrototype.close;
+  dialogPrototype.showModal = function () { this.open = true; };
+  dialogPrototype.close = function () { this.open = false; };
+  const writes = [];
+  const pending = deferred();
+  const alpha = { id: 801, slug: 'theme-alpha', name: '첫 번째 밴드', membership: null, permissions: { can_edit_band_theme: true } };
+  const beta = { id: 802, slug: 'theme-beta', name: '두 번째 밴드', theme: 'blue', permissions: {} };
+  let navigate;
+  const Go = () => { navigate = useNavigate(); return null; };
+  globalThis.fetch = async (url, options = {}) => {
+    if (url.endsWith('/by-slug/theme-alpha')) return response({ band: alpha });
+    if (url.endsWith('/by-slug/theme-beta')) return response({ band: beta });
+    if (url.endsWith('/bands/801/theme')) {
+      writes.push({ method: options.method, body: JSON.parse(options.body), signal: options.signal });
+      return writes.length === 1 ? response({ band: { ...alpha, theme: 'night' } })
+        : writes.length === 2 ? response({}, 403)
+          : pending.promise;
+    }
+    return response({});
+  };
+  try {
+    const account = { user: { id: 'platform-admin' }, getAccessToken: async () => 'token', refreshSession: async () => 'token', signOut: async () => {} };
+    const view = render(createElement(auth.AuthContext.Provider, { value: account },
+      createElement(bands.BandContext.Provider, { value: { activeBands: [] } },
+        createElement(MemoryRouter, { initialEntries: ['/bands/theme-alpha'] },
+          createElement(Go),
+          createElement(Routes, null, createElement(Route, { path: '/bands/:bandSlug', element: createElement(workspace.BandWorkspaceRoute) })),
+        ))));
+    const rootTheme = () => view.container.querySelector('.band-workspace')?.getAttribute('data-band-theme');
+    const trigger = await view.findByRole('button', { name: '밴드 테마' });
+    const open = () => fireEvent.click(trigger);
+    const choose = (theme) => fireEvent.change(view.getByLabelText('테마'), { target: { value: theme } });
+    const save = () => fireEvent.click(view.getByRole('button', { name: '저장', exact: true }));
+    assert.equal(rootTheme(), 'signal');
+    open();
+    assert.equal(view.getAllByRole('option').length, 6);
+    choose('grid');
+    fireEvent.click(view.getByRole('button', { name: '취소' }));
+    assert.equal(writes.length, 0);
+    assert.equal(rootTheme(), 'signal');
+    open();
+    choose('night');
+    save();
+    await view.findByText('밴드 테마를 저장했습니다.');
+    assert.equal(rootTheme(), 'night');
+    assert.equal(writes[0].method, 'PATCH');
+    assert.deepEqual(writes[0].body, { theme: 'night' });
+    open();
+    choose('grid');
+    save();
+    await view.findByText('이 밴드의 테마를 변경할 권한이 없습니다.');
+    assert.equal(rootTheme(), 'night');
+    save();
+    await waitFor(() => assert.equal(writes.length, 3));
+    await act(async () => navigate('/bands/theme-beta'));
+    await view.findByText('두 번째 밴드', { exact: false });
+    assert.equal(writes[2].signal.aborted, true);
+    await act(async () => pending.resolve(response({ band: { ...alpha, theme: 'grid' } })));
+    assert.equal(rootTheme(), 'blue');
+    assert.equal(view.queryByRole('button', { name: '밴드 테마' }), null);
+  } finally {
+    dialogPrototype.showModal = showModal;
+    dialogPrototype.close = close;
+    globalThis.fetch = previousFetch;
+  }
+});
+
 test('active member roster marks self, edits optional profile and refreshes cards without administrator edits', async () => {
   await load(); const previousFetch = globalThis.fetch; let listReads = 0; const writes = [];
   let mine = { id: 41, band_id: 340, name: '내 이름', biography: '', positions: [], profile_revision: 0, custom_position: '', is_self: true, can_edit_profile: true, can_delete: false };

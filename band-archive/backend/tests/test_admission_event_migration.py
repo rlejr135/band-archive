@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 
 from extensions import db
 from migration_bootstrap import (
-    MIGRATIONS_DIRECTORY, PHASE23_REVISION, PHASE24_REVISION, PHASE25_REVISION, PHASE26_REVISION, assert_upgrade_preflight,
+    MIGRATIONS_DIRECTORY, PHASE23_REVISION, PHASE24_REVISION, PHASE25_REVISION, PHASE27_REVISION, assert_upgrade_preflight,
     create_migration_app, metadata_for_recorded_revision, phase22_metadata,
     phase23_metadata, phase24_metadata, schema_contract_differences, schema_differences,
 )
@@ -189,11 +189,11 @@ def _exercise(app, *, postgres=False):
             if postgres:
                 with pytest.raises(RuntimeError, match='PostgreSQL startup validation failed'):
                     assert_postgres_startup_ready(db.engine)
-            upgrade(revision=PHASE26_REVISION, directory=str(MIGRATIONS_DIRECTORY))
+            upgrade(revision=PHASE27_REVISION, directory=str(MIGRATIONS_DIRECTORY))
             with db.engine.connect() as connection:
                 assert _rows(connection) == before_revision24 | {'song': [
                     dict(song, public_override=False) for song in before_revision24['song']
-                ]}
+                ], 'band': [dict(band, theme='signal') for band in before_revision24['band']]}
                 assert connection.execute(text('SELECT count(*) FROM public_archive_like')).scalar_one() == 0
                 assert not schema_contract_differences(connection)
                 assert not schema_differences(connection)
@@ -289,7 +289,7 @@ def test_every_historical_revision_remains_exact(tmp_path):
         with app.app_context():
             script = ScriptDirectory.from_config(_config(app))
             revisions = list(reversed(list(script.walk_revisions())))
-            assert revisions[-1].revision == PHASE26_REVISION
+            assert revisions[-1].revision == PHASE27_REVISION
             for revision in revisions:
                 upgrade(revision=revision.revision, directory=str(MIGRATIONS_DIRECTORY))
                 metadata = metadata_for_recorded_revision(revision.revision)
@@ -320,7 +320,7 @@ def test_legacy_copy_automatically_receives_unclassified_type_before_refresh_dig
     app = create_migration_app('sqlite:///' + copied.as_posix())
     try:
         with app.app_context(), engine.connect() as connection:
-            assert connection.execute(text('SELECT version_num FROM alembic_version')).scalar_one() == PHASE26_REVISION
+            assert connection.execute(text('SELECT version_num FROM alembic_version')).scalar_one() == PHASE27_REVISION
             assert connection.execute(text('SELECT id,title,rehearsal_type FROM rehearsal')).all() == [(8, 'R', 'UNCLASSIFIED')]
             assert not schema_contract_differences(connection)
             from sqlalchemy import MetaData

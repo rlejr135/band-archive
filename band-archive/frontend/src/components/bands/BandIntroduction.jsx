@@ -3,10 +3,12 @@ import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { createAuthenticatedApiClient } from '../../services/authApiClient.js';
 import { bandIntroductionPath } from '../../services/bandIntroductionApi.js';
+import { normalizeBandTheme } from '../../services/bandThemes.js';
 import { safeExternalHttpUrl } from '../../services/safeExternalUrl.js';
 import { BandJoinRequest } from './BandJoinRequest.jsx';
 import './BandIntroduction.css';
 import './BandsPage.css';
+import '../workspace/BandThemes.css';
 
 const errorMessage = (error) => {
   if (error?.status === 404) return '이 밴드를 찾을 수 없습니다.';
@@ -48,7 +50,7 @@ export const BandIntroduction = ({ introduction, photoScope = '', onRefreshPhoto
   const songLabel = introduction.song_count_scope === 'PUBLIC' ? '공개곡' : '전체 곡';
   const announcement = introduction.announcement?.content?.trim();
 
-  return <main className="band-introduction-page" aria-labelledby="band-introduction-title">
+  return <div className="band-introduction-shell" data-band-theme={normalizeBandTheme(band.theme)}><main className="band-introduction-page" aria-labelledby="band-introduction-title">
     <Link className="bands-return-link" to="/bands/discover"><span aria-hidden="true">←</span> 공개 밴드 찾기</Link>
     <article className="band-introduction-card">
       <div className="band-introduction-photo">
@@ -71,7 +73,7 @@ export const BandIntroduction = ({ introduction, photoScope = '', onRefreshPhoto
       </div>
     </article>
     {children}
-  </main>;
+  </main></div>;
 };
 
 export const BandIntroductionRoute = ({ joinMode = false }) => {

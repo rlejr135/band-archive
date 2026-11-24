@@ -173,7 +173,13 @@ def membership_dict(membership, audience='member'):
     return result
 
 
-def band_dict(band, viewer=None, include_roster=False, membership=_UNRESOLVED_MEMBERSHIP):
+def can_edit_band_theme(membership, *, account_active, email_verified, is_platform_admin):
+    return bool(account_active and email_verified and (
+        is_platform_admin or (membership and membership.status == ACTIVE and membership.role == 'owner')
+    ))
+
+
+def band_dict(band, viewer=None, include_roster=False, membership=_UNRESOLVED_MEMBERSHIP, *, audience=None):
     if membership is _UNRESOLVED_MEMBERSHIP:
         # Legacy callers may omit the explicit Phase 6 scope snapshot. Even
         # then, an inactive lifecycle row is never a band audience.
@@ -186,6 +192,7 @@ def band_dict(band, viewer=None, include_roster=False, membership=_UNRESOLVED_ME
         'name': band.name,
         'slug': band.slug,
         'description': band.description,
+        'theme': band.theme,
         'default_visibility': band.default_visibility,
         'member_roster_public': band.member_roster_public,
         'visibility': band.default_visibility,
@@ -196,6 +203,12 @@ def band_dict(band, viewer=None, include_roster=False, membership=_UNRESOLVED_ME
             'can_manage_invites': bool(active_member and membership.role in MANAGER_ROLES),
             'can_close_band': bool(active_member and membership.role == 'owner'),
             'can_edit_band_profile': bool(active_member and membership.role == 'owner'),
+            'can_edit_band_theme': can_edit_band_theme(
+                membership,
+                account_active=audience.account_active if audience else bool(viewer and viewer.status == ACTIVE),
+                email_verified=audience.email_verified if audience else bool(viewer and viewer.email_verified is True),
+                is_platform_admin=audience.is_platform_admin if audience else bool(viewer and viewer.is_platform_admin is True),
+            ),
             'can_leave': bool(active_member and membership.role in {'admin', 'member'}),
             'can_transfer_ownership': bool(active_member and membership.role == 'owner'),
         },
@@ -843,8 +856,8 @@ def leave_band(actor, band_id):
     return item
 
 
-def membership_removal_access(actor, band_id, *, lock=False):
-    """Authorize only roster removal, never a general cross-band bypass.
+def _owner_or_platform_admin_access(actor, band_id, *, lock=False):
+    """Resolve locked authority for operations that explicitly allow platform admins.
 
     All mutations serialize on the band before rereading DB-owned authority.
     No JWT metadata or client-supplied role participates in this decision.
@@ -871,6 +884,10 @@ def membership_removal_access(actor, band_id, *, lock=False):
         if membership.role != 'owner':
             raise ValidationError('Band owner permission is required.', 403)
     return band, actor, membership
+
+
+def membership_removal_access(actor, band_id, *, lock=False):
+    return _owner_or_platform_admin_access(actor, band_id, lock=lock)
 
 
 def can_remove_from_band(actor, actor_membership, target):
@@ -952,6 +969,30 @@ def update_band_profile(actor, band_id, payload):
               details={'fields': ['description']})
         db.session.commit()
         return band, membership
+    except Exception:
+        db.session.rollback()
+        raise
+
+
+BAND_THEMES = frozenset(('signal', 'night', 'paper', 'blue', 'grid', 'velvet'))
+
+
+def update_band_theme(actor, band_id, payload):
+    _begin_privileged_mutation()
+    try:
+        band, actor, _ = _owner_or_platform_admin_access(actor, band_id, lock=True)
+        if not isinstance(payload, dict) or set(payload) != {'theme'}:
+            raise ValidationError('Only the theme field is allowed.')
+        theme = payload['theme']
+        if not isinstance(theme, str) or theme not in BAND_THEMES:
+            raise ValidationError('Invalid band theme.')
+        if band.theme != theme:
+            previous_theme = band.theme
+            band.theme = theme
+            audit('band_theme_updated', actor, band=band, target=band,
+                  details={'theme': theme, 'previous_theme': previous_theme})
+        db.session.commit()
+        return band
     except Exception:
         db.session.rollback()
         raise

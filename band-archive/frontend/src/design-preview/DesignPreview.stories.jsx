@@ -2,16 +2,9 @@ import { useId, useRef, useState } from 'react';
 import stagePoster from '../components/home/archive-story-stage.png';
 import sampleAudio from '../components/workspace/featured-media/storybook-fixtures/sample.wav?no-inline';
 import sampleVideo from '../components/workspace/featured-media/storybook-fixtures/sample.webm?no-inline';
+import { BAND_THEMES } from '../services/bandThemes.js';
+import '../components/workspace/BandThemeTokens.css';
 import './DesignPreview.css';
-
-const concepts = [
-  { id: 'night', name: 'Midnight Studio', description: '짙은 보랏빛 스튜디오와 따뜻한 복숭아빛 조명' },
-  { id: 'paper', name: 'Paper Archive', description: '따뜻한 종이 질감의 편집형 아카이브' },
-  { id: 'signal', name: 'Signal Live', description: '선명한 색과 굵은 타이포의 공연 포스터' },
-  { id: 'blue', name: 'Blue Room', description: '차분한 블루와 여백 중심의 작업 공간' },
-  { id: 'grid', name: 'Gridline', description: '흑백 작업 화면에 청록 포인트와 한 줄씩 읽는 게시글' },
-  { id: 'velvet', name: 'Velvet Sessions', description: '와인색 무대 조명과 큼직한 공지 카드' },
-];
 
 const posts = [
   { id: 'notice', type: '공지', title: '12월 쇼케이스 준비 안내', body: '무대에 올릴 곡과 필요한 장비를 다음 합주 전에 공유해 주세요.', meta: '11.20 · 밴드 공지' },
@@ -28,7 +21,7 @@ const palette = [
 ];
 
 function DesignPreview() {
-  const [theme, setTheme] = useState(concepts[0]);
+  const [theme, setTheme] = useState(BAND_THEMES[0]);
   const [mediaType, setMediaType] = useState('audio');
   const [confirmed, setConfirmed] = useState(false);
   const dialog = useRef(null);
@@ -48,7 +41,7 @@ function DesignPreview() {
             <p>{theme.description}</p>
           </div>
           <div className="dl-options" role="group" aria-label="디자인 스타일">
-            {concepts.map((concept) => (
+            {BAND_THEMES.map((concept) => (
               <button key={concept.id} type="button" className="ui-action-btn" aria-pressed={theme.id === concept.id} onClick={() => setTheme(concept)}>
                 {concept.name}
               </button>
@@ -57,7 +50,7 @@ function DesignPreview() {
         </div>
       </header>
 
-      <div className="dl-preview" data-theme={theme.id}>
+      <div className="dl-preview" data-theme={theme.id} data-band-theme={theme.id}>
         <div className="dl-shell">
           <header className="dl-topbar">
             <div className="dl-brand"><span aria-hidden="true">◒</span> Anything <small>Band Archive</small></div>

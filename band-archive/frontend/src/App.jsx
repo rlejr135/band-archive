@@ -16,6 +16,7 @@ import { BandIntroductionRoute } from './components/bands/BandIntroduction.jsx';
 import { InviteLinkRoute, InviteContinueRoute } from './components/bands/InviteLink.jsx';
 import { BandCreationRequestsAdminRoute } from './components/bands/BandCreationRequestsAdmin.jsx';
 import { BandLogoManagementRoute } from './components/bands/BandLogoManagement.jsx';
+import { BandThemeManagementRoute } from './components/bands/BandThemeManagement.jsx';
 import { RepresentativeMediaManagementRoute } from './components/bands/RepresentativeMediaManagement.jsx';
 import { BandCreationRequestPage, BandManageRoute, DiscoverBandsPage } from './components/bands/BandOnboarding.jsx';
 import RequireAuth from './components/layout/RequireAuth.jsx';
@@ -124,6 +125,7 @@ export const AppRoutes = () => <><RouteTitle /><Routes>
   <Route path="/bands/discover" element={<RequireAuth><DiscoverBandsPage /></RequireAuth>} />
   <Route path="/bands/request" element={<RequireAuth><BandCreationRequestPage /></RequireAuth>} />
   <Route path="/platform/band-requests" element={<RequireAuth><BandCreationRequestsAdminRoute /></RequireAuth>} />
+  <Route path="/platform/band-themes" element={<RequireAuth><BandThemeManagementRoute /></RequireAuth>} />
   <Route path="/bands/:bandSlug/manage/logo" element={<RequireAuth><BandLogoManagementRoute /></RequireAuth>} />
   <Route path="/bands/:bandSlug/manage/representative-media" element={<RequireAuth><RepresentativeMediaManagementRoute /></RequireAuth>} />
   <Route path="/bands/:bandSlug/manage" element={<RequireAuth><BandManageRoute /></RequireAuth>} />

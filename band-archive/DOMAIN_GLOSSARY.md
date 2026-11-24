@@ -55,6 +55,7 @@ API 표에서 `B`는 `/api/v2/bands/{bandId}`다. FE 경로의 `{bandSlug}`와 A
 | 사용자 계정 / **AppUser** | `AuthContext`, `useAuth().user`; 계정 화면 `BandsPage` | `authenticate_request`, `current_app_user`, `VerifiedIdentity` | `GET /api/v2/me`; 응답 계정 `id`는 Supabase UUID | `AppUser` / `app_user` (M:9) |
 | 밴드 / **Band** | `BandProvider`, `BandContext`, `BandSwitcher` | `band_dict`, 중앙 band-scope 조회 | `/api/v2/bands`, `/api/v2/public/bands`, `/api/v2/bands/by-slug/{slug}` | `Band` / `band` (M:72) |
 | 밴드 주소명 / **BandSlug** | UI “밴드 영어명”, `bandSlug` | `creation_slug`, `Band.slug` | `/api/v2/band-slugs/availability`; JSON `slug` | `Band.slug`, 생성 요청의 `slug` (M:77,196) |
+| 밴드 테마 / **BandTheme** | 밴드 공간과 밴드 소개의 화면 스타일. 기본 Signal Live | 밴드 owner 또는 적격 플랫폼 superadmin이 변경 | `PATCH B/theme`; JSON `theme`, capability `can_edit_band_theme` | `Band.theme` |
 | 밴드 가입 관계 / **BandMembership** | `band.membership`, `activeBands`, `pendingMemberships`, 관리 명단 | `membership_dict`, `require_band_role` | `B/memberships`, `/api/v2/memberships/{membershipId}` | `BandMembership` / `band_membership` (M:105) |
 | 밴드 가입 요청 / **BandJoinRequest** | `BandJoinRequest`, `joinMode` | `join_request`, `approve_membership` | `POST B/join-requests`; `name`, `introduction`, `positions`, `custom_position` | **별도 모델 없음**. 대기 중인 `BandMembership`와 `requested_*` 필드 |
 | 밴드 탈퇴 / **LeaveBand** | `BandsPage`의 탈퇴 처리 | `leave_band` | `POST B/leave` | `BandMembership.status=left`; 계정·기존 콘텐츠 삭제와 다름 |

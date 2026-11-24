@@ -1,0 +1,81 @@
+@import './BandThemeTokens.css';
+
+:is(.band-workspace, .band-introduction-shell, .band-theme-management-result)[data-band-theme] {
+  --background-color: var(--color-background);
+  --surface-color: var(--color-surface);
+  --primary-color: var(--color-accent);
+  --primary-hover: var(--color-accent-hover);
+  --text-on-primary: var(--color-on-accent);
+  --radius-md: var(--card-radius);
+  --radius-lg: var(--hero-radius);
+  --color-danger-hover: color-mix(in srgb, var(--color-danger), var(--color-text) 15%);
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--color-accent), transparent 50%);
+  --shadow-primary: none;
+  --shadow-primary-hover: none;
+}
+
+.band-introduction-shell {
+  display: flow-root;
+  min-height: 100dvh;
+  background: var(--color-background);
+  color: var(--color-text);
+}
+
+[data-band-theme] :is(.primary-btn, .secondary-btn, .ui-action-btn) { border-radius: var(--radius-default); }
+.band-workspace[data-band-theme] :is(.activity-card, .activity-stat, .workspace-media, .media-player) {
+  border-radius: var(--card-radius);
+}
+.band-workspace[data-band-theme] .media-mode-controls button.selected { color: var(--color-on-accent); }
+[data-band-theme] :is(.workspace-page h1, .activity-card h2, .band-introduction-copy h1) {
+  font-family: var(--display);
+}
+
+.band-workspace[data-band-theme] .activity-header {
+  padding: clamp(16px, 4vw, 32px);
+  border: 1px solid var(--color-border);
+  border-radius: var(--hero-radius);
+  background: var(--hero-ground);
+}
+
+.band-introduction-shell[data-band-theme] .band-introduction-photo-fallback,
+.band-workspace[data-band-theme] .activity-image-placeholder-featured {
+  color: var(--art-ink);
+  background: radial-gradient(ellipse at top right, color-mix(in srgb, var(--art-ink), transparent 86%), transparent 70%), var(--art-ground);
+}
+
+[data-band-theme="paper"] :is(.activity-announcement, .band-introduction-card) { border-top: 3px solid var(--color-accent); }
+[data-band-theme="signal"] :is(.activity-announcement, .band-introduction-card) { border-inline-start: 3px solid var(--color-accent); }
+[data-band-theme="blue"] :is(.activity-card, .band-introduction-card) { box-shadow: 0 8px 20px #214aac0c; }
+[data-band-theme="velvet"] .activity-announcement { background: var(--color-surface-raised); padding: clamp(20px, 4vw, 38px); }
+
+.band-theme-dialog {
+  width: min(480px, calc(100% - 32px));
+  padding: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.band-theme-dialog::backdrop { background: #101016a8; }
+.band-theme-dialog h2 { margin-top: 0; }
+.band-theme-control > button { white-space: nowrap; }
+.band-theme-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.band-theme-management-result {
+  margin-block: 16px;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--card-radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+@media (min-width: 701px) {
+  [data-band-theme="grid"] .activity-main-grid { grid-template-columns: minmax(0, 1fr); }
+}

@@ -11,7 +11,8 @@ from band_service import (
     ACTIVE, MANAGER_ROLES, approve_membership, band_dict, close_band, create_invite,
     create_request, creation_request_dict, invite_dict, join_invite, join_request,
     leave_band, membership_dict, require_band_role, review_request, revoke_invite,
-    rotate_invite, set_role, transfer_ownership, update_band_profile,
+    rotate_invite, set_role, transfer_ownership, update_band_profile, update_band_theme,
+    can_edit_band_theme,
     can_remove_from_band, membership_profile_names, membership_removal_access, remove_membership,
     creation_slug,
 )
@@ -135,7 +136,7 @@ def get_band_by_slug(band_slug):
     # for serialization. Pending/rejected/left rows must remain nonmember
     # audiences even when this public route is authenticated.
     band = db.session.get(Band, scope.band_id)
-    response_band = band_dict(band, include_roster=True, membership=scope.membership)
+    response_band = band_dict(band, include_roster=True, membership=scope.membership, audience=scope.audience)
     response_band['logo'] = _logo_for_scope(scope)
     response_band['permissions']['can_manage_logo'] = bool(
         scope.audience.account_active and scope.audience.email_verified and (
@@ -537,6 +538,41 @@ def patch_band_profile(band_id):
         current_app_user(), band_id, request.get_json(silent=True),
     )
     return jsonify({'band': band_dict(band, current_app_user(), membership=membership)})
+
+
+def _theme_management_band(band):
+    return {
+        'id': band.id, 'slug': band.slug, 'name': band.name, 'theme': band.theme,
+        'permissions': {'can_edit_band_theme': True},
+    }
+
+
+@bands_bp.get('/bands/by-slug/<string:band_slug>/theme-management')
+@optional_auth
+def get_band_theme_management(band_slug):
+    audience = current_audience()
+    band = Band.query.filter_by(slug=band_slug, deleted_at=None).one_or_none()
+    if band is None:
+        raise NotFoundError('Resource not found')
+    membership = BandMembership.query.filter_by(
+        band_id=band.id, user_id=audience.user_id, status=ACTIVE,
+    ).one_or_none() if audience.authenticated else None
+    if not can_edit_band_theme(
+        membership, account_active=audience.account_active,
+        email_verified=audience.email_verified, is_platform_admin=audience.is_platform_admin,
+    ):
+        raise NotFoundError('Resource not found')
+    return jsonify({'band': _theme_management_band(band)})
+
+
+@bands_bp.patch('/bands/<int:band_id>/theme')
+@require_auth
+def patch_band_theme(band_id):
+    band = update_band_theme(current_app_user(), band_id, request.get_json(silent=True))
+    response = jsonify({'band': _theme_management_band(band)})
+    response.headers['Cache-Control'] = 'private, no-store'
+    response.vary.add('Authorization')
+    return response
 
 
 @bands_bp.get('/bands/<int:band_id>/search-places')

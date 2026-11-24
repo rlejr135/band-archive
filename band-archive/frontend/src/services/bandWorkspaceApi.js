@@ -4,6 +4,7 @@ const bandBase = (bandId) => `/api/v2/bands/${Number(bandId)}`;
 
 export const bandWorkspacePaths = {
   bandBySlug: (slug) => `/api/v2/bands/by-slug/${encodeURIComponent(slug)}`,
+  bandThemeManagement: (slug) => `/api/v2/bands/by-slug/${encodeURIComponent(slug)}/theme-management`,
   representativeMediaManagement: (slug, page) => `/api/v2/bands/by-slug/${encodeURIComponent(slug)}/manage/representative-media${pageQuery(page)}`,
   dashboard: (bandId, { month, limit = 25, offset = 0 } = {}) => `${bandBase(bandId)}/dashboard?month=${encodeURIComponent(month)}&limit=${limit}&offset=${offset}`,
   songs: (bandId, page) => `${bandBase(bandId)}/songs${pageQuery(page)}`,
@@ -32,6 +33,7 @@ export const bandWorkspacePaths = {
   galleryFeatured: (bandId, galleryId) => `${bandBase(bandId)}/gallery/${Number(galleryId)}/featured`,
   announcement: (bandId) => `${bandBase(bandId)}/announcement`,
   bandProfile: (bandId) => `${bandBase(bandId)}/profile`,
+  bandTheme: (bandId) => `${bandBase(bandId)}/theme`,
   suggestions: (bandId, page) => `${bandBase(bandId)}/suggestions${pageQuery(page)}`,
   suggestion: (bandId, suggestionId) => `${bandBase(bandId)}/suggestions/${Number(suggestionId)}`,
   suggestionVote: (bandId, suggestionId) => `${bandBase(bandId)}/suggestions/${Number(suggestionId)}/vote`,
