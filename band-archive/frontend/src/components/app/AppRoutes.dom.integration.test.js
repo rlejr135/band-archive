@@ -328,7 +328,7 @@ test('anonymous public archive follows band, song and playback links without cre
     assert.equal(view.queryByRole('heading', { name: '로그인' }), null);
     assert.equal(view.container.querySelector('video')?.getAttribute('src'), 'https://files.example.test/play.mp4');
     assert.equal(view.getByRole('button', { name: '영상' }).classList.contains('primary-btn'), true);
-    assert.equal(view.getByRole('button', { name: '음원만 듣기' }).classList.contains('bands-return-link'), true);
+    assert.equal(view.getByRole('button', { name: '음원만 듣기' }).classList.contains('secondary-btn'), true);
     assert.ok(calls.every(({ pathname, headers }) => pathname.startsWith('/api/v2/public/archive/') && !headers.Authorization));
   } finally {
     globalThis.fetch = previousFetch;
@@ -337,6 +337,52 @@ test('anonymous public archive follows band, song and playback links without cre
     if (previousObserver === undefined) delete globalThis.IntersectionObserver;
     else globalThis.IntersectionObserver = previousObserver;
   }
+});
+
+test('public playback keeps its position and speed through URL renewal and hides a withdrawn item', async () => {
+  await load();
+  const previousFetch = globalThis.fetch;
+  const oldUrl = 'https://files.example.test/old.mp4';
+  const newUrl = 'https://files.example.test/new.mp4';
+  const archiveItem = (videoUrl) => response({
+    band: { slug: 'example-band', name: '밴드' },
+    song: { id: 91, title: '곡' },
+    media: { id: 92, file_type: 'video', display_name: '공개 영상', playback: { video_url: videoUrl } },
+  });
+  let calls = 0;
+  let finishRefresh;
+  globalThis.fetch = async (url) => {
+    if (!String(url).endsWith('/api/v2/public/archive/media/92')) return response({}, 404);
+    calls += 1;
+    if (calls === 1) return archiveItem(oldUrl);
+    if (calls === 2) return new Promise((resolve) => { finishRefresh = resolve; });
+    return response({}, 404);
+  };
+  try {
+    const view = renderRoutes('/archive/media/92');
+    await view.findByRole('heading', { name: '공개 영상' });
+    const video = view.container.querySelector('video');
+    Object.defineProperty(video, 'duration', { value: 90 });
+    video.currentTime = 25;
+    fireEvent.loadedMetadata(video);
+    fireEvent.change(view.getByRole('combobox', { name: '재생 속도' }), { target: { value: '1.5' } });
+    fireEvent.error(video);
+    await view.findByText('재생 정보를 확인하는 중입니다…');
+    assert.equal(view.container.querySelector('video') === video, true);
+    assert.equal(view.getByRole('button', { name: '재생 정보 새로고침' }).disabled, true);
+    finishRefresh(archiveItem(newUrl));
+    await waitFor(() => assert.equal(view.container.querySelector('video')?.getAttribute('src'), newUrl));
+    const renewed = view.container.querySelector('video');
+    Object.defineProperty(renewed, 'duration', { value: 90 });
+    fireEvent.loadedMetadata(renewed);
+    assert.equal(renewed.currentTime, 25);
+    assert.equal(renewed.playbackRate, 1.5);
+    fireEvent.error(renewed);
+    fireEvent.click(view.getByRole('button', { name: '재생 정보 새로고침' }));
+    await view.findByText('공개된 자료를 찾을 수 없습니다.');
+    assert.equal(view.container.querySelector('video') === null, true);
+    assert.equal(calls, 3);
+  } finally { globalThis.fetch = previousFetch; }
 });
 
 test('signed-in archive visitor can like and unlike without a band membership', async () => {

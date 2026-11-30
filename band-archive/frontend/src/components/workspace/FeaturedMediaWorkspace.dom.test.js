@@ -108,3 +108,29 @@ test('featured latest request wins across pagination and URL refresh, preserving
   const pendingSignal = calls.at(-1).signal; view.unmount(); assert.equal(pendingSignal.aborted, true);
   await act(async () => unmountedPage.resolve(page([row(999, 'Unmounted page')]))); assert.equal(view.container.textContent, '');
 });
+
+test('featured playback can retry manually after an automatic refresh returns the same URL', async () => {
+  await load();
+  let reads = 0;
+  const oldUrl = 'https://media.invalid/old.mp4';
+  const newUrl = 'https://media.invalid/new.mp4';
+  const api = { requestJson: async (path) => {
+    if (path.includes('/songs?')) return { songs: [], pagination: { has_more: false } };
+    reads += 1;
+    return page([row(701, 'Feature', reads < 3 ? oldUrl : newUrl)]);
+  } };
+  const view = render(h(Providers, null,
+    h(context.WorkspaceContext.Provider, { value: { band, api, workspaceKey: 'alpha:a' } },
+      h(MemoryRouter, null, h(featured.RepresentativeMediaWorkspace)))));
+  fireEvent.click(await view.findByRole('button', { name: '영상 재생' }));
+  fireEvent.error(view.container.querySelector('video'));
+  await view.findByText('미디어를 재생할 수 없습니다.');
+  assert.equal(reads, 2);
+  fireEvent.error(view.container.querySelector('video'));
+  assert.equal(reads, 2);
+  fireEvent.click(view.getByRole('button', { name: '재생 정보 새로고침' }));
+  await waitFor(() => assert.equal(view.container.querySelector('video')?.getAttribute('src'), newUrl));
+  fireEvent.canPlay(view.container.querySelector('video'));
+  assert.equal(view.queryByText('미디어를 재생할 수 없습니다.'), null);
+  assert.equal(reads, 3);
+});

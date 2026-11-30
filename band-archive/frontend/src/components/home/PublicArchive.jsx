@@ -16,7 +16,7 @@ const archiveSong = (slug, id) => `${archiveBand(slug)}/songs/${id}`;
 const PAGE_SIZE = 20;
 const empty = { data: null, pending: true, error: false };
 
-function useArchiveRead(path) {
+function useArchiveRead(path, preservePlayback = false) {
   const [state, setState] = useState(empty);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -26,13 +26,19 @@ function useArchiveRead(path) {
         if (!controller.signal.aborted) setState({ data, pending: false, error: false });
       },
       (error) => {
-        if (!controller.signal.aborted) setState({ data: null, pending: false, error: error?.status === 404 ? 'missing' : true });
+        if (controller.signal.aborted) return;
+        const transient = !error?.status || error.status >= 500 || error.status === 429;
+        setState((previous) => ({
+          data: preservePlayback && transient ? previous.data : null,
+          pending: false,
+          error: error?.status === 404 ? 'missing' : true,
+        }));
       },
     );
     return () => controller.abort();
-  }, [path, attempt]);
+  }, [path, attempt, preservePlayback]);
   const reload = () => {
-    setState(empty);
+    setState((previous) => preservePlayback ? { ...previous, pending: true, error: false } : empty);
     setAttempt((value) => value + 1);
   };
   return { ...state, reload };
@@ -145,21 +151,20 @@ export function PublicArchiveSongPage() {
 }
 
 function ArchivePlayback({ id }) {
-  const read = useArchiveRead(`/media/${encodeURIComponent(id)}`);
+  const read = useArchiveRead(`/media/${encodeURIComponent(id)}`, true);
   const triedRefresh = useRef(false);
   if (!read.data) return <ArchiveReadState read={read} />;
   const { band, song, media } = read.data;
   const refreshOnce = () => {
-    if (triedRefresh.current) return;
+    if (read.pending || triedRefresh.current) return;
     triedRefresh.current = true;
     read.reload();
   };
   return <>
     <Link className="bands-return-link" to={archiveSong(band.slug, song.id)}><span aria-hidden="true">←</span> {song.title}</Link>
     <header><p>{band.name}</p><h1>{media.display_name || song.title}</h1>{song.artist && <p>{song.artist}</p>}</header>
-    <MediaPlayer file={workspaceMediaFile(media)} playbackIdentity={`public-archive:${id}`} preload="none" sharedModeButtons onPlaybackError={refreshOnce} onRefresh={read.reload} />
+    <MediaPlayer file={workspaceMediaFile(media)} playbackIdentity={`public-archive:${id}`} preload="none" onPlaybackError={refreshOnce} onRefresh={read.reload} refreshing={read.pending} refreshError={read.error} />
     <ArchiveMediaEngagement media={[media]}>{(renderActions) => renderActions(media)}</ArchiveMediaEngagement>
-    <button type="button" className="primary-btn" onClick={read.reload}>재생 주소 새로고침</button>
   </>;
 }
 

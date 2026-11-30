@@ -26,7 +26,7 @@ export const RepresentativeMediaWorkspace = () => {
   const featuredOffsets = useRef(new Map());
   const featuredStaleAttempts = useRef(new Set());
 
-  const loadFeatured = useCallback(async ({ offset = 0, append = false } = {}) => {
+  const loadFeatured = useCallback(async ({ offset = 0, append = false, refresh = false } = {}) => {
     featuredController.current?.abort();
     const controller = new AbortController();
     featuredController.current = controller;
@@ -37,7 +37,7 @@ export const RepresentativeMediaWorkspace = () => {
       if (version !== featuredVersion.current || controller.signal.aborted) return;
       const page = Array.isArray(response?.media) ? response.media : [];
       page.forEach((item) => featuredOffsets.current.set(String(item.id), offset));
-      setFeatured((previous) => ({ loading: false, error: '', media: append ? mergeUniqueEntries(previous.media, page) : page, pagination: response?.pagination ?? null }));
+      setFeatured((previous) => ({ loading: false, error: '', media: append ? mergeUniqueEntries(previous.media, page) : page, pagination: refresh ? previous.pagination : response?.pagination ?? null }));
     } catch {
       if (version === featuredVersion.current && !controller.signal.aborted) setFeatured((previous) => ({ ...previous, loading: false, error: genericError }));
     } finally {
@@ -87,11 +87,11 @@ export const RepresentativeMediaWorkspace = () => {
     } finally { setBusy(false); }
   };
 
-  const refreshFeaturedPlayback = (item) => {
+  const refreshFeaturedPlayback = (item, automatic = false) => {
     const offset = featuredOffsets.current.get(String(item.id)) ?? 0;
     const currentUrl = item.playback?.video_url || item.playback?.audio_url || item.playback?.url || '';
-    if (!takeOneStaleRefresh(featuredStaleAttempts.current, `${offset}:${currentUrl}`, item.id)) return;
-    loadFeatured({ offset, append: true });
+    if (automatic && !takeOneStaleRefresh(featuredStaleAttempts.current, `${offset}:${currentUrl}`, item.id)) return;
+    loadFeatured({ offset, append: true, refresh: true });
   };
 
   return <section className="workspace-page representative-media-page" aria-labelledby="representative-media-title">
@@ -153,10 +153,9 @@ const RepresentativeMediaCard = ({ item, busy, loading, onUnset, onPlaybackError
     </div>
     <p className="representative-media-name">{file.name}</p>
     {playing ? <div className="representative-media-playback">
-      <MediaPlayer file={file} playbackIdentity={`${workspaceKey}:band:${band.id}:featured:${item.id}`} preload="none" showTitle={false} onPlaybackError={() => onPlaybackError(item)} />
+      <MediaPlayer file={file} playbackIdentity={`${workspaceKey}:band:${band.id}:featured:${item.id}`} preload="none" showTitle={false} onPlaybackError={() => onPlaybackError(item, true)} onRefresh={() => onPlaybackError(item)} refreshing={loading} />
       <div className="representative-media-playback-actions">
         <button type="button" className="secondary-btn" aria-expanded={true} onClick={() => setPlaying(false)}>재생 닫기</button>
-        <button type="button" className="secondary-btn" disabled={loading} onClick={() => onPlaybackError(item)}>{loading ? '재생 주소 확인 중…' : '재생 주소 새로고침'}</button>
       </div>
     </div> : <button
       type="button"

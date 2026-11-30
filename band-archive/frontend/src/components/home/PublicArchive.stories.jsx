@@ -40,7 +40,7 @@ function StoryMediaPage() {
   return <>
     <Link className="bands-return-link" to="/archive">← 공개 아카이브</Link>
     <h1>{clip.song.artist} - {clip.song.title}</h1>
-    <MediaPlayer file={file} playbackIdentity={`archive-story:${id}`} sharedModeButtons />
+    <MediaPlayer file={file} playbackIdentity={`archive-story:${id}`} />
   </>;
 }
 
@@ -95,6 +95,6 @@ const playbackDemo = {
 export const PlaybackControls = {
   render: () => <main className="public-archive">
     <h1>아카이브 재생</h1>
-    <MediaPlayer file={playbackDemo} playbackIdentity="archive-story-playback" sharedModeButtons />
+    <MediaPlayer file={playbackDemo} playbackIdentity="archive-story-playback" />
   </main>,
 };

@@ -20,14 +20,13 @@ export const FeaturedMediaEditor = ({ song, band, api, workspaceKey = '', onSave
   const mediaStaleAttempts = useRef(new Set());
   const managementMounted = useRef(false);
 
-  const requestPage = useCallback(async ({ kind, offset = 0, append = false } = {}) => {
+  const requestPage = useCallback(async ({ kind, offset = 0, append = false, refresh = false } = {}) => {
     if (managementOnly && !managementMounted.current) return;
     requestControllers.current[kind]?.abort();
     const controller = new AbortController();
     requestControllers.current[kind] = controller;
     const version = ++requestVersions.current[kind];
     const setTarget = kind === 'candidates' ? setCandidates : setMedia;
-    const targetKey = kind === 'candidates' ? 'entries' : 'entries';
     const path = kind === 'candidates'
       ? bandWorkspacePaths.featuredMediaCandidates(band.id, song.id, { limit: PAGE_SIZE, offset })
       : bandWorkspacePaths.songMedia(band.id, song.id, { limit: PAGE_SIZE, offset });
@@ -37,7 +36,7 @@ export const FeaturedMediaEditor = ({ song, band, api, workspaceKey = '', onSave
       if (version !== requestVersions.current[kind] || controller.signal.aborted) return;
       const entries = Array.isArray(response?.media) ? response.media : [];
       if (kind === 'media') entries.forEach((entry) => mediaOffsets.current.set(String(entry.id), offset));
-      setTarget((previous) => ({ loading: false, error: '', entries: append ? mergeUniqueEntries(previous[targetKey], entries) : entries, pagination: response?.pagination ?? null }));
+      setTarget((previous) => ({ loading: false, error: '', entries: append ? mergeUniqueEntries(previous.entries, entries) : entries, pagination: refresh ? previous.pagination : response?.pagination ?? null }));
     } catch (error) {
       if (version === requestVersions.current[kind] && !controller.signal.aborted) {
         const message = error?.status === 403
@@ -95,12 +94,12 @@ export const FeaturedMediaEditor = ({ song, band, api, workspaceKey = '', onSave
     } finally { if (managementMounted.current) setBusyId(null); }
   };
 
-  const refreshCandidatePlayback = (candidate, currentMedia) => {
+  const refreshCandidatePlayback = (candidate, currentMedia, automatic = false) => {
     const offset = mediaOffsets.current.get(String(candidate.id)) ?? 0;
     const playback = currentMedia?.playback || {};
     const url = playback.video_url || playback.audio_url || playback.url || '';
-    if (!takeOneStaleRefresh(mediaStaleAttempts.current, `${offset}:${url}`, candidate.id)) return;
-    requestPage({ kind: 'media', offset });
+    if (automatic && !takeOneStaleRefresh(mediaStaleAttempts.current, `${offset}:${url}`, candidate.id)) return;
+    requestPage({ kind: 'media', offset, append: true, refresh: true });
   };
 
   return <div className="representative-candidates">
@@ -113,7 +112,7 @@ export const FeaturedMediaEditor = ({ song, band, api, workspaceKey = '', onSave
         {managementOnly && candidate.is_featured
           ? <button type="button" className="secondary-btn" disabled={Boolean(busyId)} onClick={() => unset(candidate)}>{busyId === candidate.id ? '해제 중…' : '대표 해제'}</button>
           : <button type="button" className={candidate.is_featured ? 'secondary-btn' : 'primary-btn'} disabled={Boolean(busyId) || candidate.is_featured} onClick={() => choose(candidate)}>{busyId === candidate.id ? '저장 중…' : candidate.is_featured ? '현재 대표 미디어' : '대표로 지정'}</button>}
-        {!managementOnly && previewId === candidate.id && playableMedia && <div className="representative-preview"><MediaPlayer file={workspaceMediaFile(playableMedia)} playbackIdentity={`${workspaceKey}:band:${band.id}:song:${song.id}:candidate:${playableMedia.id}`} preload="none" onPlaybackError={() => refreshCandidatePlayback(candidate, playableMedia)} /><button type="button" className="secondary-btn" disabled={media.loading} onClick={() => refreshCandidatePlayback(candidate, playableMedia)}>{media.loading ? '재생 주소 확인 중…' : '재생 주소 새로고침'}</button></div>}
+        {!managementOnly && previewId === candidate.id && playableMedia && <div className="representative-preview"><MediaPlayer file={workspaceMediaFile(playableMedia)} playbackIdentity={`${workspaceKey}:band:${band.id}:song:${song.id}:candidate:${playableMedia.id}`} preload="none" onPlaybackError={() => refreshCandidatePlayback(candidate, playableMedia, true)} onRefresh={() => refreshCandidatePlayback(candidate, playableMedia)} refreshing={media.loading} refreshError={media.error} /></div>}
         {!managementOnly && previewId === candidate.id && !playableMedia && media.error && <p className="workspace-muted" role="status">{media.error}</p>}
       </article>;
     })}</div>}
