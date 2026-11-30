@@ -34,7 +34,9 @@ export const useDetailMedia = ({ api, workspaceKey, resourceId, mediaPath }) => 
         loading: false,
         error: '',
         pages: replace ? [page] : mergeMediaPage(previous.pages, page),
-        pagination: response?.pagination ?? previous.pagination
+        pagination: !replace && previous.pages.some((existing) => existing.offset > offset)
+          ? previous.pagination
+          : response?.pagination ?? previous.pagination
       }));
     } catch {
       if (!controller.signal.aborted && requestGate.current.accepts(`${workspaceKey}:${resourceId}:${offset}`, token)) setMediaState(previous => ({

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { after, afterEach } from 'node:test';
 import { JSDOM } from 'jsdom';
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement as h, StrictMode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -74,12 +74,12 @@ for (const kind of ['song', 'rehearsal']) {
     await user.type(view.getByRole('textbox', { name: '댓글 내용' }), 'Resource one private draft');
     fireEvent.error(view.container.querySelector('audio'));
     await waitFor(() => assert.equal(calls.length, 2));
-    assert.equal(view.queryByText(/재생 주소를 한 번 새로고침했습니다/) !== null, true);
+    await view.findByText('미디어를 재생할 수 없습니다.');
     assert.equal(view.getByRole('textbox', { name: '댓글 내용' }).value, 'Resource one private draft');
     view.rerender(detail(kind, api, 2)); await view.findByText('Shared media in resource 2', { exact: true });
     assert.equal(view.container.querySelector('video') !== null, true);
     assert.equal(view.container.querySelector('audio') === null, true);
-    assert.equal(view.queryByText(/재생 주소를 한 번 새로고침했습니다/) === null, true);
+    assert.equal(view.queryByText('미디어를 재생할 수 없습니다.') === null, true);
     assert.equal(view.getByRole('textbox', { name: '댓글 내용' }).value, '');
   });
 
@@ -91,21 +91,25 @@ for (const kind of ['song', 'rehearsal']) {
     const view = render(detail(kind, api)); await view.findByText('Retained first page', { exact: true }); more(view);
     await view.findByText('Retained later page', { exact: true });
     const first = view.getByText('Retained first page', { exact: true }).closest('.workspace-media');
-    fireEvent.click(first.querySelectorAll('.media-modes button')[1]);
+    fireEvent.click(within(first).getByRole('button', { name: '음원만 듣기' }));
     await user.type(first.querySelector('textarea'), 'Retained comment draft');
     fireEvent.error(first.querySelector('audio'));
     await waitFor(() => assert.equal(calls.length, 3));
-    await waitFor(() => assert.equal(view.getByRole('button', { name: '미디어 더 불러오기', exact: true }).disabled, false));
+    await view.findByText('미디어를 재생할 수 없습니다.');
+    assert.equal(view.queryByRole('button', { name: '미디어 더 불러오기' }) === null, true);
     view.rerender(detail(kind, api, 1, {}, false, { title: 'Edited title', memo: 'Edited metadata only' }));
     await view.findByRole('heading', { name: 'Edited title', exact: true });
     const retained = view.getByText('Retained first page', { exact: true }).closest('.workspace-media');
     assert.equal(visible(view, 'Retained later page'), true);
     assert.equal(retained.querySelector('audio') !== null, true);
     assert.equal(retained.querySelector('textarea').value, 'Retained comment draft');
-    assert.equal(view.queryByText(/재생 주소를 한 번 새로고침했습니다/) !== null, true);
+    assert.equal(view.queryByText('미디어를 재생할 수 없습니다.') !== null, true);
     assert.equal(calls.length, 3);
     fireEvent.error(retained.querySelector('audio')); await act(async () => {});
     assert.equal(calls.length, 3);
+    fireEvent.click(within(retained).getByRole('button', { name: '재생 정보 새로고침' }));
+    await waitFor(() => assert.deepEqual(calls.map(({ offset }) => offset), [0, 20, 0, 0]));
+    assert.equal(visible(view, 'Retained later page'), true);
   });
 
   for (const phase of ['while replacement is pending', 'after replacement resolves']) {

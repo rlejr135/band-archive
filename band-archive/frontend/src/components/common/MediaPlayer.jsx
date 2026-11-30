@@ -6,7 +6,7 @@ import './MediaPlayer.css';
 
 // Playback owns only media-element state. Upload subscriptions, processing
 // requests, mutations and signed-URL refreshes belong to the screen wrapper.
-const MediaPlayerInstance = ({ file, playbackIdentity, onPlaybackController, onPlaybackError, onRefresh, showTitle = true, preload = 'metadata', sharedModeButtons = false }) => {
+const MediaPlayerInstance = ({ file, playbackIdentity, onPlaybackController, onPlaybackError, onRefresh, refreshing = false, refreshError = false, showTitle = true, preload = 'metadata' }) => {
   const sourceKey = playbackIdentity;
   const initialPracticeState = createPracticePlaybackState();
   const [isPlaying, setIsPlaying] = useState(initialPracticeState.isPlaying);
@@ -17,6 +17,7 @@ const MediaPlayerInstance = ({ file, playbackIdentity, onPlaybackController, onP
   const [markers, setMarkers] = useState(initialPracticeState.markers);
   const [loopEnabled, setLoopEnabled] = useState(initialPracticeState.loopEnabled);
   const [practiceStatus, setPracticeStatus] = useState('');
+  const [playbackFailed, setPlaybackFailed] = useState(false);
   const mediaRef = useRef(null);
   const transitionRef = useRef(null);
   const pendingSeekRef = useRef(null);
@@ -78,6 +79,8 @@ const MediaPlayerInstance = ({ file, playbackIdentity, onPlaybackController, onP
   const radioModeActive = isVideo && Boolean(audioUrl) && (isRadioMode || !videoUrl);
   const mediaUrl = radioModeActive || isAudio ? audioUrl : file.url;
   const processing = ['queued', 'pending', 'processing'].includes(file.transcoding_status);
+  const processingFailed = isVideo && file.transcoding_status === 'failed';
+  const showPlaybackRefresh = (isVideo || isAudio) && (playbackFailed || refreshError || !mediaUrl || processingFailed || (isVideo && processing));
   const loopValidation = validatePracticeLoop({ ...markers, duration });
 
   const syncDuration = () => {
@@ -200,7 +203,12 @@ const MediaPlayerInstance = ({ file, playbackIdentity, onPlaybackController, onP
     if (media) transitionRef.current = captureModeTransition(transitionRef.current, { time: media.currentTime, playing: !media.paused, volume: media.volume, rate: rateRef.current, markers: markersRef.current, loopEnabled: loopRef.current }, sourceKey);
     setIsRadioMode(radio);
   };
-  const mediaProps = { ref: attachMedia, src: mediaUrl, controls: true, onPlay: () => setIsPlaying(true), onPause: () => setIsPlaying(false), onLoadedMetadata: (event) => { if (event.currentTarget === mediaRef.current) restorePlayback(); }, onDurationChange: syncDuration, onTimeUpdate: handleTimeUpdate, onEnded: handleEnded, onRateChange: (event) => { const nextRate = normalizePracticeRate(event.currentTarget.playbackRate); rateRef.current = nextRate; setPlaybackRate(nextRate); } };
+  const handlePlaybackError = (event) => {
+    if (event.currentTarget !== mediaRef.current) return;
+    setPlaybackFailed(true);
+    onPlaybackError?.(event);
+  };
+  const mediaProps = { ref: attachMedia, src: mediaUrl, controls: true, onCanPlay: () => setPlaybackFailed(false), onError: handlePlaybackError, onPlay: () => setIsPlaying(true), onPause: () => setIsPlaying(false), onLoadedMetadata: (event) => { if (event.currentTarget === mediaRef.current) restorePlayback(); }, onDurationChange: syncDuration, onTimeUpdate: handleTimeUpdate, onEnded: handleEnded, onRateChange: (event) => { const nextRate = normalizePracticeRate(event.currentTarget.playbackRate); rateRef.current = nextRate; setPlaybackRate(nextRate); } };
   const practiceControls = (isVideo || isAudio) && mediaUrl && <div className="practice-controls" role="group" aria-label="연습 재생 도구">
     <div className="practice-time" aria-live="polite">{formatPracticeTime(currentTime)} / {Number.isFinite(duration) ? formatPracticeTime(duration) : '--:--'}</div>
     <div className="practice-actions">
@@ -212,11 +220,13 @@ const MediaPlayerInstance = ({ file, playbackIdentity, onPlaybackController, onP
     <p className="practice-status" role="status">{practiceStatus || (loopValidation.valid ? `A–B ${formatPracticeTime(loopValidation.start)}–${formatPracticeTime(loopValidation.end)} 준비됨` : loopValidation.reason) || (isPlaying ? '재생 중' : '일시정지')}</p>
   </div>;
 
-  return <div className="media-player"><div className="player-header">{showTitle && <div className="player-info"><span className="player-icon">{radioModeActive ? '📻' : (isVideo ? '🎬' : (isAudio ? '🎵' : (isImage ? '🖼️' : '📄')))}</span><span className="player-title">{file.name}</span></div>}{radioReady && <div className={sharedModeButtons ? "archive-playback-actions" : "media-mode-controls media-modes"} role="group" aria-label="재생 모드"><button type="button" aria-pressed={!radioModeActive} className={sharedModeButtons ? (radioModeActive ? 'bands-return-link' : 'primary-btn') : (!radioModeActive ? 'selected' : '')} onClick={() => changeMode(false)}>영상</button><button type="button" aria-pressed={radioModeActive} className={sharedModeButtons ? (radioModeActive ? 'primary-btn' : 'bands-return-link') : (radioModeActive ? 'selected' : '')} onClick={() => changeMode(true)}>음원만 듣기</button></div>}</div><div className="player-content">
-    {!radioModeActive && isVideo && mediaUrl && <><video key={`video-${mediaUrl}`} {...mediaProps} preload={preload} onError={onPlaybackError} className="video-player">브라우저가 영상을 지원하지 않습니다.</video>{practiceControls}</>}
-    {(radioModeActive || isAudio) && mediaUrl && <div className="audio-player-container"><div className="audio-visualizer"><div className="album-art">{radioModeActive ? '📻' : '🎵'}</div><div className="audio-info"><div className="audio-mode-badge">{radioModeActive ? 'RADIO MODE' : 'AUDIO'}</div>{showTitle && <div className="audio-filename">{file.name}</div>}</div></div><audio key={`audio-${mediaUrl}`} {...mediaProps} preload={preload} onError={onPlaybackError} className="audio-element">브라우저가 오디오를 지원하지 않습니다.</audio>{practiceControls}</div>}
-    {isVideo && processing && <div className="media-processing" role="status"><p>{file.transcoding_status === 'processing' ? '음원을 추출 중입니다. 완료되면 음원만 들을 수 있습니다.' : '업로드 완료 · 음원 대기 중입니다.'}</p>{onRefresh && <button type="button" className="secondary-btn" onClick={onRefresh}>재생 정보 새로고침</button>}</div>}
-    {isVideo && file.transcoding_status === 'failed' && <div className="media-processing error" role="alert"><p>음원 추출에 실패했습니다: {file.transcoding_error || '서버 오류'}</p>{onRefresh && <button type="button" onClick={onRefresh}>재생 정보 새로고침</button>}</div>}
+  return <div className="media-player"><div className="player-header">{showTitle && <div className="player-info"><span className="player-icon">{radioModeActive ? '📻' : (isVideo ? '🎬' : (isAudio ? '🎵' : (isImage ? '🖼️' : '📄')))}</span><span className="player-title">{file.name}</span></div>}{radioReady && <div className="media-mode-controls" role="group" aria-label="재생 모드"><button type="button" aria-pressed={!radioModeActive} className={radioModeActive ? 'secondary-btn' : 'primary-btn'} onClick={() => changeMode(false)}>영상</button><button type="button" aria-pressed={radioModeActive} className={radioModeActive ? 'primary-btn' : 'secondary-btn'} onClick={() => changeMode(true)}>음원만 듣기</button></div>}</div><div className="player-content">
+    {!radioModeActive && isVideo && mediaUrl && <><video key={`video-${mediaUrl}`} {...mediaProps} preload={preload} playsInline className="video-player">브라우저가 영상을 지원하지 않습니다.</video>{practiceControls}</>}
+    {(radioModeActive || isAudio) && mediaUrl && <div className="audio-player-container"><div className="audio-visualizer"><div className="album-art">{radioModeActive ? '📻' : '🎵'}</div><div className="audio-info"><div className="audio-mode-badge">{radioModeActive ? 'RADIO MODE' : 'AUDIO'}</div>{showTitle && <div className="audio-filename">{file.name}</div>}</div></div><audio key={`audio-${mediaUrl}`} {...mediaProps} preload={preload} className="audio-element">브라우저가 오디오를 지원하지 않습니다.</audio>{practiceControls}</div>}
+    {isVideo && processing && <div className="media-processing" role="status"><p>{file.transcoding_status === 'processing' ? '음원을 추출 중입니다. 완료되면 음원만 들을 수 있습니다.' : '업로드 완료 · 음원 대기 중입니다.'}</p></div>}
+    {processingFailed && <div className="media-processing error" role="alert"><p>음원 추출에 실패했습니다: {file.transcoding_error || '서버 오류'}</p></div>}
+    {showPlaybackRefresh && refreshing ? <p className="media-processing" role="status">재생 정보를 확인하는 중입니다…</p> : (playbackFailed || refreshError) && <p className="media-processing error" role="alert">{refreshError ? '재생 정보를 새로고침하지 못했습니다.' : '미디어를 재생할 수 없습니다.'}</p>}
+    {onRefresh && showPlaybackRefresh && <button type="button" className="secondary-btn" disabled={refreshing} onClick={onRefresh}>재생 정보 새로고침</button>}
     {isImage && mediaUrl && <div className="image-preview"><img src={mediaUrl} alt={file.name} className="preview-image" /></div>}{isDocument && mediaUrl && <div className="document-preview"><a href={mediaUrl} target="_blank" rel="noreferrer" className="document-link">📄 {file.name} 다운로드</a></div>}{!mediaUrl && <div className="no-preview"><p>재생 가능한 파일이 없습니다.</p></div>}
   </div></div>;
 };

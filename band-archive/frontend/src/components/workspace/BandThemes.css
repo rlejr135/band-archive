@@ -25,7 +25,6 @@
 .band-workspace[data-band-theme] :is(.activity-card, .activity-stat, .workspace-media, .media-player) {
   border-radius: var(--card-radius);
 }
-.band-workspace[data-band-theme] .media-mode-controls button.selected { color: var(--color-on-accent); }
 [data-band-theme] :is(.workspace-page h1, .activity-card h2, .band-introduction-copy h1) {
   font-family: var(--display);
 }
