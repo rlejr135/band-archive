@@ -197,9 +197,10 @@ test('one-band account switcher starts unselected and opens the sole membership'
   } finally { globalThis.fetch = previousFetch; }
 });
 
-test('workspace navigation stays on one horizontal scroll row at narrow widths', () => {
+test('workspace navigation shows all links in a grid at narrow widths', () => {
   const css = readFileSync(new URL('../workspace/BandWorkspace.css', import.meta.url), 'utf8');
-  assert.match(css, /\.workspace-header nav\{[^}]*flex-wrap:nowrap[^}]*overflow-x:auto/);
+  assert.match(css, /@media \(max-width: 680px\)\s*\{\s*\.workspace-header nav\s*\{[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);[^}]*overflow: visible;/);
+  assert.match(css, /\.workspace-header nav a\s*\{[^}]*min-height: 44px;[^}]*white-space: normal;/);
   assert.match(css, /@media \(max-width: 900px\)/);
   assert.match(css, /\.workspace-actions>\.header-actions\{flex:1 1 280px\}/);
   assert.match(css, /\.workspace-actions\{[^}]*flex-wrap:wrap/);
