@@ -3,12 +3,33 @@
 .rehearsal-workspace .rehearsal-row-meta small{margin:0}
 .rehearsal-workspace .workspace-row strong{overflow-wrap:anywhere}
 .rehearsal-workspace .workspace-page-heading .primary-btn{flex-shrink:0;white-space:nowrap}
-.rehearsal-form input:is([type='date'], [type='time']) {
+.rehearsal-basics,
+.rehearsal-date-time {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.rehearsal-date-time {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
   color-scheme: dark;
+}
+.rehearsal-basics label {
+  min-width: 0;
+  font-size: .875rem;
+}
+.rehearsal-form .rehearsal-basics label > input {
+  box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  min-height: 44px;
+  min-height: 46px;
+  padding: 8px 12px;
   font-size: 1rem;
+  font-weight: 400;
+  background: var(--background-color);
+}
+.rehearsal-basics input:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 2px;
 }
 .rehearsal-legacy-time p { margin: 0 0 6px; }
 .rehearsal-song-picker{min-width:0;border:1px solid var(--border-color);border-radius:var(--radius-default);padding:14px}

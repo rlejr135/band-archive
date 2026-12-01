@@ -1,21 +1,39 @@
 import { useRef, useState } from 'react';
+import { MemoryRouter } from 'react-router-dom';
+import { userEvent } from 'storybook/test';
+import { WorkspaceContext } from '../WorkspaceContext.jsx';
 import { RehearsalCreateDialog } from './RehearsalCreateDialog.jsx';
+import { RehearsalForm } from './RehearsalForm.jsx';
+import '../BandWorkspace.css';
 
-const DialogExample = ({ saving = false }) => {
+const workspace = {
+  band: { id: 1, default_visibility: 'MEMBERS' },
+  workspaceKey: 'storybook-rehearsal',
+  api: {
+    requestJson: async (path) => path.includes('/search-places') ? [] : { songs: [{ id: 11, title: '첫 번째 곡' }] },
+  },
+};
+const savingWorkspace = {
+  ...workspace,
+  api: {
+    requestJson: async (path, options) => {
+      if (options?.method !== 'POST') return workspace.api.requestJson(path);
+      return new Promise((resolve) => options.signal.addEventListener('abort', resolve, { once: true }));
+    },
+  },
+};
+
+const DialogExample = ({ keepSaving = false }) => {
   const [open, setOpen] = useState(true);
+  const [saving, setSaving] = useState(false);
   const trigger = useRef(null);
-  return <>
+  const close = () => setOpen(false);
+  return <MemoryRouter><WorkspaceContext.Provider value={keepSaving ? savingWorkspace : workspace}>
     <button ref={trigger} type="button" className="secondary-btn" onClick={() => setOpen(true)}>새 합주 열기</button>
-    {open && <RehearsalCreateDialog saving={saving} onClose={() => setOpen(false)} returnFocusRef={trigger}>
-      <form className="workspace-form">
-        <label>제목<input defaultValue="11월 정기 합주" /></label>
-        <label>날짜<input type="date" defaultValue="2026-11-14" /></label>
-        <label>시간<input type="time" defaultValue="19:30" /></label>
-        <p className="workspace-muted">이 대화상자는 확정 Rehearsal을 추가하는 흐름입니다. 가능 일정 후보만으로 예약이나 출석이 확정되지는 않습니다.</p>
-        <div className="form-actions"><button type="button" className="secondary-btn" onClick={() => setOpen(false)} disabled={saving}>취소</button><button type="button" className="primary-btn" disabled={saving}>{saving ? '저장 중…' : '저장'}</button></div>
-      </form>
+    {open && <RehearsalCreateDialog saving={saving} onClose={close} returnFocusRef={trigger}>
+      <RehearsalForm onDone={close} onCancel={close} onSavingChange={setSaving} />
     </RehearsalCreateDialog>}
-  </>;
+  </WorkspaceContext.Provider></MemoryRouter>;
 };
 
 const meta = {
@@ -31,4 +49,13 @@ export default meta;
 
 export const NewRehearsal = {};
 
-export const Saving = { args: { saving: true } };
+export const Saving = {
+  args: { keepSaving: true },
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.type(canvas.getByLabelText('제목'), '정기 합주');
+    await userEvent.type(canvas.getByLabelText('날짜'), '2026-12-05');
+    await userEvent.type(canvas.getByLabelText('시간'), '19:30');
+    await userEvent.click(canvas.getByRole('button', { name: '저장', exact: true }));
+    canvasElement.querySelector('.rehearsal-create-dialog-body').scrollTop = 0;
+  },
+};
