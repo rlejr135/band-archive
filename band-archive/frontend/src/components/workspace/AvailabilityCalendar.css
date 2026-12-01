@@ -106,4 +106,33 @@
 .availability-overview-grid .availability-slot-button{min-height:26px;padding:2px 4px;border:0;border-radius:0;background:transparent;font-size:.66rem}
 .availability-overview-grid .availability-slot-button:hover,.availability-overview-grid .availability-slot-button[aria-expanded=true]{background:color-mix(in srgb,var(--color-accent) 12%,var(--color-surface))}
 .availability-overview-grid .availability-slot-button b{font-size:.92rem}
-@media(max-width:600px){.availability-overview-grid .availability-day{padding:1px}.availability-overview-grid .availability-slot-button{min-height:24px;padding:1px 2px;font-size:.58rem}.availability-overview-grid .availability-slot-button b{font-size:.82rem}}
+@media (max-width: 600px) {
+  .workspace-page.availability-page { padding-inline: 10px; }
+  .availability-calendar-panel { padding-inline: 6px; }
+  .availability-calendar-panel .availability-day { padding-inline: 0; }
+  .availability-calendar-panel .availability-slot-button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+    min-height: 44px;
+    padding: 2px 0;
+    font-size: .75rem;
+    line-height: 1.15;
+  }
+  .availability-calendar-panel .availability-slot-button b { font-size: .9rem; }
+  .availability-calendar-panel .availability-overview-grid .availability-slot-button { min-height: 36px; }
+  .availability-draft-actions button { min-height: 44px; }
+}
+
+@media (max-width: 600px) and (min-height: 360px) {
+  .availability-draft-actions {
+    position: sticky;
+    top: env(safe-area-inset-top, 0px);
+    z-index: 20;
+    padding: 8px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-default);
+    background: var(--color-surface);
+  }
+  .availability-editor-grid .availability-slot-button { scroll-margin-top: 144px; }
+}

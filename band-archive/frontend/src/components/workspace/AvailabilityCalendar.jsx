@@ -139,7 +139,7 @@ function AvailabilityEditor({ band, api }) {
     {loading && <p aria-live="polite">가능 일정을 불러오는 중입니다…</p>}
     {data && <>
       {data.last_reset_at && <p className="availability-notice">owner가 {resetTime(data.last_reset_at)}에 일정을 초기화했습니다. 가능한 일정을 다시 등록해 주세요.</p>}
-      <div className="availability-layout"><section className="availability-panel" aria-labelledby="calendar-availability-title">
+      <div className="availability-layout"><section className="availability-panel availability-calendar-panel" aria-labelledby="calendar-availability-title">
         <div className="availability-modes" role="group" aria-label="달력 모드"><button type="button" className="secondary-btn" aria-pressed={mode === 'view'} disabled={busy} onClick={() => changeMode('view')}>멤버 선택 여부 보기</button><button type="button" className="secondary-btn" aria-pressed={mode === 'mine'} disabled={busy} onClick={() => changeMode('mine')}>내 일정 선택하기</button></div>
         <h2 id="calendar-availability-title">{mode === 'view' ? '멤버 가능 시간' : '내 가능 시간'}</h2>
         <p className="workspace-muted">{mode === 'view' ? '전체 활성 멤버 기준: O 전원 가능 · - 전원 불가능 · △ 일부 가능. 시간대에 마우스를 올리거나 선택하면 멤버별 선택을 볼 수 있습니다.' : '시간대를 눌러 X 불가능 ↔ O 가능으로 선택한 뒤 저장을 눌러 주세요. 아직 등록하지 않은 날짜는 O 가능으로 시작하며, 기존에 저장한 일정은 유지됩니다. 변경한 날짜를 저장하면 오전·오후·저녁 세 시간대가 함께 등록됩니다. 저장 전 기본 O는 멤버 보기와 후보에 반영되지 않습니다.'}</p>
