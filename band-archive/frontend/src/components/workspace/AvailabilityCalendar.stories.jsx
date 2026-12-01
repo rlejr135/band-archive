@@ -1,5 +1,9 @@
-import { MemoryRouter } from 'react-router-dom';
-import AvailabilityCalendar from './AvailabilityCalendar.jsx';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { INITIAL_VIEWPORTS } from 'storybook/viewport';
+import { AuthContext } from '../../context/AuthContext.jsx';
+import { BandContext } from '../../context/BandContext.jsx';
+import AvailabilityCalendar, { RehearsalTabs } from './AvailabilityCalendar.jsx';
+import { AvailabilityWorkspace, BandWorkspace } from './BandWorkspace.jsx';
 import { monthDays, seoulToday } from './availabilityState.js';
 
 const members = [
@@ -60,6 +64,64 @@ export default meta;
 export const MemberOverview = {};
 
 export const OwnerResetState = { args: { owner: true } };
+
+const previewBand = {
+  id: 7, slug: 'night-wave', name: '나이트 웨이브',
+  membership: { status: 'active', role: 'owner' },
+  permissions: { can_view_roster: true, can_manage_members: true, can_manage_invites: true },
+};
+const previewPath = '/bands/night-wave';
+const previewAuth = { user: { id: 'mobile-story' }, getAccessToken: async () => 'storybook-token' };
+const previewSections = {
+  'night-wave': '대시보드', songs: '곡', 'representative-media': '대표 미디어',
+  rehearsals: '합주', members: '멤버', gallery: '갤러리', suggestions: '추천곡', manage: '관리',
+};
+
+function PreviewSection() {
+  const section = useLocation().pathname.split('/').at(-1);
+  return <section className="workspace-page">
+    {section === 'rehearsals' && <RehearsalTabs band={previewBand} />}
+    <h1>{previewSections[section]}</h1>
+    <p>메뉴 이동을 확인하는 미리보기입니다.</p>
+  </section>;
+}
+
+export const MobileWorkspace = {
+  parameters: { layout: 'fullscreen', viewport: { options: INITIAL_VIEWPORTS } },
+  globals: { viewport: { value: 'iphone12', isRotated: false } },
+  beforeEach() {
+    const originalFetch = globalThis.fetch;
+    const data = snapshot();
+    globalThis.fetch = async (input, options) => {
+      const { pathname } = new URL(input, location.href);
+      if (pathname === '/api/v2/bands/by-slug/night-wave') return Response.json({ band: previewBand });
+      if (pathname === '/api/v2/bands/7/availability') return Response.json(data);
+      if (pathname === '/api/v2/bands/7/availability/me/batch' && options?.method === 'PUT') {
+        const { days } = JSON.parse(options.body);
+        const changedDates = new Set(days.map((day) => day.date));
+        data.days = [
+          ...data.days.filter((day) => day.membership_id !== data.my_membership_id || !changedDates.has(day.date)),
+          ...days.map((day) => ({ ...day, revision: day.revision + 1, membership_id: data.my_membership_id })),
+        ];
+        return Response.json({ generation: data.generation });
+      }
+      return Response.json({}, { status: 404 });
+    };
+    return () => { globalThis.fetch = originalFetch; };
+  },
+  render: () => <AuthContext.Provider value={previewAuth}>
+    <BandContext.Provider value={{ activeBands: [previewBand] }}>
+      <MemoryRouter initialEntries={[`${previewPath}/availability`]}>
+        <Routes>
+          <Route path="/bands/:bandSlug" element={<BandWorkspace />}>
+            <Route path="availability" element={<AvailabilityWorkspace />} />
+            <Route path="*" element={<PreviewSection />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </BandContext.Provider>
+  </AuthContext.Provider>,
+};
 
 export const NoActiveMembership = {
   render: () => <MemoryRouter><AvailabilityCalendar band={{ id: 7, slug: 'night-wave', name: '나이트 웨이브', membership: null }} api={{ requestJson: async () => snapshot() }} workspaceKey="storybook-no-membership" /></MemoryRouter>,
