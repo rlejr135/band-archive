@@ -12,6 +12,7 @@ export const UploadReview = (props) => {
   const identity = [
     user?.id || 'anonymous', authGeneration, props.band?.id || '',
     props.files.map((entry) => entry.id).join(','), props.parentVisibility || '',
+    props.songs?.map((song) => [song.id, song.effective_visibility || song.visibility].join('-')).join(','),
     props.band?.default_visibility || '', config?.policies?.ready,
     config?.policies?.terms_version, config?.policies?.privacy_version,
     config?.policies?.upload?.version, config?.policies?.upload?.enabled,
@@ -19,7 +20,7 @@ export const UploadReview = (props) => {
   return <UploadReviewForm key={identity} {...props} />;
 };
 
-const UploadReviewForm = ({ files, band, parentVisibility, targetLabel, onExclude, onCancel, onStart }) => {
+const UploadReviewForm = ({ files, band, parentVisibility, targetLabel, songs, onAssignSong, onExclude, onCancel, onStart }) => {
   const { getAccessToken, refreshSession } = useAuth();
   const { config, loading, error, retry } = useServicePolicy();
   const api = useMemo(() => createAuthenticatedApiClient({ getAccessToken, refreshSession }), [getAccessToken, refreshSession]);
@@ -58,7 +59,9 @@ const UploadReviewForm = ({ files, band, parentVisibility, targetLabel, onExclud
     };
   }, [api, mode]);
 
-  const canStart = files.length > 0 && mode !== 'unavailable' && (
+  const songsById = new Map(songs?.map((song) => [song.id, song]));
+  const needsSong = songs && files.some((entry) => !songsById.has(entry.songId));
+  const canStart = files.length > 0 && !needsSong && mode !== 'unavailable' && (
     mode === 'disabled' || (
       notice && rights && ['accepted', 'required'].includes(status)
       && (status !== 'required' || (terms && age))
@@ -104,7 +107,10 @@ const UploadReviewForm = ({ files, band, parentVisibility, targetLabel, onExclud
   };
 
   const limitedByParent = parentVisibility === 'MEMBERS' || band?.default_visibility === 'MEMBERS';
-  const effectiveMembers = visibility === 'MEMBERS' || limitedByParent;
+  const visibilityLabel = (limited) => visibility === 'MEMBERS' || limited
+    ? '유효 공개 범위: 밴드 멤버 전용'
+    : '유효 공개 범위: 전체 공개 — 비회원도 볼 수 있습니다.';
+  const parentNotice = ' · 부모 콘텐츠나 밴드가 멤버 전용이므로 지금은 외부에 공개되지 않습니다. 상위 공개 범위가 확대되면 보일 수 있습니다.';
   const cancel = () => {
     controller.current?.abort();
     onCancel();
@@ -113,10 +119,23 @@ const UploadReviewForm = ({ files, band, parentVisibility, targetLabel, onExclud
   return <section className="upload-review" aria-label="업로드 전 확인">
     <h3>업로드 전 확인</h3>
     <p>{band?.name || '선택한 밴드'} · {targetLabel || '미디어'} · {files.length}개 파일</p>
-    <ul>{files.map((entry) => <li key={entry.id}>
-      <span>{entry.file.name}</span>
-      <button className="secondary-btn" type="button" disabled={busy} onClick={() => onExclude(entry.id)} aria-label={`${entry.file.name} 제외`}>제외</button>
-    </li>)}</ul>
+    <ul>{files.map((entry) => {
+      const song = songsById.get(entry.songId);
+      const limited = limitedByParent || (song?.effective_visibility || song?.visibility) === 'MEMBERS';
+      return <li key={entry.id}>
+        <span>{entry.file.name}</span>
+        {songs && <label>연결할 곡
+          <select aria-label={`${entry.file.name} 연결할 곡`} value={song?.id ?? ''} disabled={busy}
+            onChange={(event) => { setRights(false); onAssignSong(entry.id, event.target.value); }}>
+            <option value="">곡 선택…</option>
+            {songs.map(({ id, title, artist }) => <option key={id} value={id}>{title}{artist ? ` · ${artist}` : ''}</option>)}
+          </select>
+        </label>}
+        <button className="secondary-btn" type="button" disabled={busy} onClick={() => onExclude(entry.id)} aria-label={`${entry.file.name} 제외`}>제외</button>
+        {song && mode === 'enabled' && <small className="upload-review-help">{visibilityLabel(limited)}{visibility === 'PUBLIC' && limited ? parentNotice : ''}</small>}
+      </li>;
+    })}</ul>
+    {needsSong && <p className="upload-review-help">파일마다 연결할 곡을 선택해 주세요.</p>}
     <form onSubmit={start} aria-busy={busy}>
       {mode === 'enabled' ? <>
         <p>선택한 파일은 저장·백업되며, 영상은 재생용 변환이나 M4A 음원 추출 처리가 이루어질 수 있습니다. 밴드를 탈퇴해도 공동 콘텐츠는 자동 삭제되지 않습니다. <Link to="/upload-policy" target="_blank" rel="noopener noreferrer">업로드 안내·권리 요청</Link></p>
@@ -124,9 +143,7 @@ const UploadReviewForm = ({ files, band, parentVisibility, targetLabel, onExclud
           <label>공개 범위<select value={visibility} onChange={(event) => { setVisibility(event.target.value); setRights(false); }}>
             <option value="MEMBERS">멤버 전용</option><option value="PUBLIC">전체 공개</option>
           </select></label>
-          <p className="upload-review-help">{effectiveMembers ? '유효 공개 범위: 밴드 멤버 전용' : '유효 공개 범위: 전체 공개 — 비회원도 볼 수 있습니다.'}
-            {visibility === 'PUBLIC' && limitedByParent ? ' · 부모 콘텐츠나 밴드가 멤버 전용이므로 지금은 외부에 공개되지 않습니다. 상위 공개 범위가 확대되면 보일 수 있습니다.' : ''}
-          </p>
+          {!songs && <p className="upload-review-help">{visibilityLabel(limitedByParent)}{visibility === 'PUBLIC' && limitedByParent ? parentNotice : ''}</p>}
           {status === 'loading' && <p role="status">최초 업로드 확인 상태를 불러오는 중입니다…</p>}
           {status === 'error' && <p role="alert">확인 상태를 불러오지 못했습니다. 취소 후 다시 파일을 선택해 주세요.</p>}
           {status === 'required' && <>

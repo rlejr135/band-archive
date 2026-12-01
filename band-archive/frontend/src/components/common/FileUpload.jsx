@@ -8,6 +8,7 @@ import './FileUpload.css';
 
 const FileUploadSession = ({
   songId,
+  songs,
   rehearsalId,
   memberId,
   band,
@@ -61,14 +62,19 @@ const FileUploadSession = ({
 
   const handleFiles = useCallback((files) => {
     if (starting.current) return;
-    setStaged(Array.from(files).slice(0, multiple ? undefined : 1).map((file) => ({ file, id: globalThis.crypto.randomUUID() })));
-  }, [multiple]);
+    setStaged(Array.from(files).slice(0, multiple ? undefined : 1).map((file) => ({
+      file, id: globalThis.crypto.randomUUID(), songId: songs?.length === 1 ? songs[0].id : undefined,
+    })));
+  }, [multiple, songs]);
+  const assignSong = (id, value) => {
+    setStaged((previous) => previous.map((entry) => entry.id === id ? { ...entry, songId: Number(value) } : entry));
+  };
   const startFiles = async ({ uploadPolicy }) => {
     if (starting.current || !staged.length || !live.current) return;
     starting.current = true;
     const selected = staged; setStaged([]);
     const patch = (id, value) => { if (live.current) setUploadProgress((previous) => ({ ...previous, [id]: { ...previous[id], ...value } })); };
-    const optionsFor = ({ id, file }) => ({ key: id, file, songId, rehearsalId, memberId, band, uploadPolicy,
+    const optionsFor = ({ id, file, songId: assignedSongId }) => ({ key: id, file, songId: assignedSongId ?? songId, rehearsalId, memberId, band, uploadPolicy,
       onProgress: (loaded, total) => patch(id, { status: 'uploading', progress: total ? Math.round(loaded / total * 100) : 0 }),
       onStatus: (status, mediaState) => patch(id, { status, error: mediaState?.error }),
     });
@@ -156,7 +162,11 @@ const FileUploadSession = ({
         />
       </div>
 
-      {staged.length > 0 && <UploadReview files={staged} band={band} parentVisibility={parentVisibility} targetLabel={memberId ? `개인 연습 기록 #${memberId}` : songId ? `곡 #${songId}${rehearsalId ? ` · 합주 #${rehearsalId}` : ''}` : '갤러리'} onExclude={(id) => setStaged((previous) => previous.filter((entry) => entry.id !== id))} onCancel={() => setStaged([])} onStart={startFiles} />}
+      {staged.length > 0 && <UploadReview files={staged} band={band} parentVisibility={parentVisibility}
+        songs={songs} onAssignSong={assignSong}
+        targetLabel={songs ? `합주 #${rehearsalId}` : memberId ? `개인 연습 기록 #${memberId}` : songId ? `곡 #${songId}${rehearsalId ? ` · 합주 #${rehearsalId}` : ''}` : '갤러리'}
+        onExclude={(id) => setStaged((previous) => previous.filter((entry) => entry.id !== id))}
+        onCancel={() => setStaged([])} onStart={startFiles} />}
 
       {hasActiveUploads && (
         <div className="upload-progress-list">

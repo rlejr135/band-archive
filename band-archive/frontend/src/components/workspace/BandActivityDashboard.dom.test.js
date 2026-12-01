@@ -278,13 +278,14 @@ test('monthly rehearsal uploads lazily load all linked songs and submit the sele
     assert.equal(detailReads, 0);
     await user.click(open);
     await view.findByText('요청한 항목을 찾을 수 없습니다.');
-    assert.equal(view.queryByLabelText('업로드할 곡') === null, true);
+    assert.equal(view.container.querySelector('input[type="file"]') === null, true);
     await user.click(view.getByRole('button', { name: '다시 시도' }));
-    const picker = await view.findByLabelText('업로드할 곡');
+    await view.findByRole('region', { name: '합주 미디어 업로드' });
     assert.equal(detailReads, 2);
+    await user.upload(view.container.querySelector('input[type="file"]'), new dom.window.File(['video'], 'practice.mp4', { type: 'video/mp4' }));
+    const picker = view.getByLabelText('practice.mp4 연결할 곡');
     assert.equal(picker.options.length, 7);
     await user.selectOptions(picker, '506');
-    await user.upload(view.container.querySelector('input[type="file"]'), new dom.window.File(['video'], 'practice.mp4', { type: 'video/mp4' }));
     await user.selectOptions(view.getByLabelText('공개 범위'), 'PUBLIC');
     assert.ok(view.getByText(/유효 공개 범위: 밴드 멤버 전용/));
     await user.click(view.getByLabelText(/자동 처리·공개 범위/));
