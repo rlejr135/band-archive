@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { INITIAL_VIEWPORTS } from 'storybook/viewport';
 import { AuthContext } from '../../../context/AuthContext.jsx';
 import { ServicePolicyContext } from '../../../context/ServicePolicyContext.jsx';
 import { UploadContext } from '../../../context/UploadContext.jsx';
@@ -38,10 +39,13 @@ const UploadExample = ({ linkedSongs = songs }) => {
 export default { title: 'Schedule/Rehearsal/RehearsalMediaUpload', component: UploadExample };
 
 export const AssignSongs = {
+  parameters: { viewport: { options: INITIAL_VIEWPORTS } },
+  globals: { viewport: { value: 'iphone12', isRotated: false } },
   play: ({ canvasElement }) => {
     const files = new DataTransfer();
     files.items.add(new File(['sample'], '합주 영상.mp4', { type: 'video/mp4' }));
     files.items.add(new File(['sample'], '합주 음원.m4a', { type: 'audio/mp4' }));
+    files.items.add(new File(['sample'], '두 번째 테이크.mp4', { type: 'video/mp4' }));
     const input = canvasElement.querySelector('input[type="file"]');
     input.files = files.files;
     input.dispatchEvent(new Event('change', { bubbles: true }));
