@@ -31,6 +31,7 @@ const UploadReviewForm = ({ files, band, parentVisibility, targetLabel, songs, o
   const [notice, setNotice] = useState(false);
   const [rights, setRights] = useState(false);
   const [visibility, setVisibility] = useState('MEMBERS');
+  const [bulkSong, setBulkSong] = useState('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
   const controller = useRef(null);
@@ -60,6 +61,8 @@ const UploadReviewForm = ({ files, band, parentVisibility, targetLabel, songs, o
   }, [api, mode]);
 
   const songsById = new Map(songs?.map((song) => [song.id, song]));
+  const songOptions = songs?.map(({ id, title, artist }) => <option key={id} value={id}>{title}{artist ? ` · ${artist}` : ''}</option>);
+  const canApplyBulk = songsById.has(Number(bulkSong)) && files.some((entry) => entry.songId !== Number(bulkSong));
   const needsSong = songs && files.some((entry) => !songsById.has(entry.songId));
   const canStart = files.length > 0 && !needsSong && mode !== 'unavailable' && (
     mode === 'disabled' || (
@@ -115,10 +118,24 @@ const UploadReviewForm = ({ files, band, parentVisibility, targetLabel, songs, o
     controller.current?.abort();
     onCancel();
   };
+  const assignSong = (fileIds, value) => {
+    setRights(false);
+    onAssignSong(fileIds, value);
+  };
 
   return <section className="upload-review" aria-label="업로드 전 확인">
     <h3>업로드 전 확인</h3>
     <p>{band?.name || '선택한 밴드'} · {targetLabel || '미디어'} · {files.length}개 파일</p>
+    {songs?.length > 1 && files.length > 1 && <div className="upload-review-bulk">
+      <label>모든 파일에 연결할 곡
+        <select value={bulkSong} disabled={busy} onChange={(event) => setBulkSong(event.target.value)}>
+          <option value="">곡 선택…</option>
+          {songOptions}
+        </select>
+      </label>
+      <button type="button" className="secondary-btn" disabled={busy || !canApplyBulk}
+        onClick={() => assignSong(files.map((entry) => entry.id), bulkSong)}>모든 파일에 적용</button>
+    </div>}
     <ul>{files.map((entry) => {
       const song = songsById.get(entry.songId);
       const limited = limitedByParent || (song?.effective_visibility || song?.visibility) === 'MEMBERS';
@@ -126,9 +143,9 @@ const UploadReviewForm = ({ files, band, parentVisibility, targetLabel, songs, o
         <span>{entry.file.name}</span>
         {songs && <label>연결할 곡
           <select aria-label={`${entry.file.name} 연결할 곡`} value={song?.id ?? ''} disabled={busy}
-            onChange={(event) => { setRights(false); onAssignSong(entry.id, event.target.value); }}>
+            onChange={(event) => assignSong([entry.id], event.target.value)}>
             <option value="">곡 선택…</option>
-            {songs.map(({ id, title, artist }) => <option key={id} value={id}>{title}{artist ? ` · ${artist}` : ''}</option>)}
+            {songOptions}
           </select>
         </label>}
         <button className="secondary-btn" type="button" disabled={busy} onClick={() => onExclude(entry.id)} aria-label={`${entry.file.name} 제외`}>제외</button>

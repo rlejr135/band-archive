@@ -66,8 +66,10 @@ const FileUploadSession = ({
       file, id: globalThis.crypto.randomUUID(), songId: songs?.length === 1 ? songs[0].id : undefined,
     })));
   }, [multiple, songs]);
-  const assignSong = (id, value) => {
-    setStaged((previous) => previous.map((entry) => entry.id === id ? { ...entry, songId: Number(value) } : entry));
+  const assignSong = (fileIds, value) => {
+    const targets = new Set(fileIds);
+    const assignedSongId = Number(value);
+    setStaged((previous) => previous.map((entry) => targets.has(entry.id) ? { ...entry, songId: assignedSongId } : entry));
   };
   const startFiles = async ({ uploadPolicy }) => {
     if (starting.current || !staged.length || !live.current) return;

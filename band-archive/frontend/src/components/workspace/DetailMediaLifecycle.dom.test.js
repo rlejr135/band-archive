@@ -234,7 +234,7 @@ for (const kind of ['song', 'rehearsal']) {
   });
 }
 
-test('rehearsal uploads files to their selected songs and refreshes its own media', async () => {
+test('rehearsal assigns a song to the batch, lets files override it, and refreshes its own media', async () => {
   await load();
   const { UploadContext } = await vite.ssrLoadModule('/src/context/UploadContext.jsx');
   const { ServicePolicyContext } = await vite.ssrLoadModule('/src/context/ServicePolicyContext.jsx');
@@ -270,11 +270,23 @@ test('rehearsal uploads files to their selected songs and refreshes its own medi
     await user.selectOptions(view.getByLabelText('공개 범위'), 'PUBLIC');
     assert.ok(view.getByText(/유효 공개 범위: 밴드 멤버 전용/));
     await user.click(view.getByLabelText(/자동 처리·공개 범위/));
-    await user.click(view.getByLabelText(/선택한 파일을 이 범위로 게시/));
+    const rights = view.getByLabelText(/선택한 파일을 이 범위로 게시/);
+    await user.click(rights);
     assert.equal(view.getByRole('button', { name: '업로드 시작' }).disabled, true);
-    await user.selectOptions(view.getByLabelText('practice.m4a 연결할 곡'), '11');
+    const applyBulk = view.getByRole('button', { name: '모든 파일에 적용' });
+    assert.equal(applyBulk.disabled, true);
+    await user.selectOptions(view.getByLabelText('모든 파일에 연결할 곡'), '11');
+    assert.equal(view.getByLabelText('practice.mp4 연결할 곡').value, '12');
+    assert.equal(view.getByLabelText('practice.m4a 연결할 곡').value, '');
+    assert.equal(rights.checked, true);
+    await user.click(applyBulk);
+    assert.equal(view.getByLabelText('practice.mp4 연결할 곡').value, '11');
+    assert.equal(view.getByLabelText('practice.m4a 연결할 곡').value, '11');
+    assert.equal(rights.checked, false);
+    assert.equal(view.getByRole('button', { name: '업로드 시작' }).disabled, true);
+    await user.selectOptions(view.getByLabelText('practice.mp4 연결할 곡'), '12');
     assert.ok(view.getByText(/유효 공개 범위: 전체 공개/));
-    await user.click(view.getByLabelText(/선택한 파일을 이 범위로 게시/));
+    await user.click(rights);
     await user.click(view.getByRole('button', { name: '업로드 시작' }));
     assert.equal(batches.length, 1);
     assert.deepEqual(batches[0].items.map(({ options }) => [options.file.name, options.songId, options.band.id, options.rehearsalId]), [
@@ -316,6 +328,7 @@ test('rehearsal upload needs an active membership and at least one linked song',
   const user = userEvent.setup({ document: dom.window.document });
   await user.upload(view.container.querySelector('input[type="file"]'), new dom.window.File(['video'], 'practice.mp4', { type: 'video/mp4' }));
   assert.equal(view.getByLabelText('practice.mp4 연결할 곡').value, '11');
+  assert.equal(view.queryByRole('button', { name: '모든 파일에 적용' }) === null, true);
   view.rerender(app(songs, { status: 'left' }));
   assert.equal(view.queryByRole('region', { name: '합주 미디어 업로드' }) === null, true);
   assert.equal(view.container.querySelector('input[type="file"]') === null, true);
