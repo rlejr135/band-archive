@@ -79,8 +79,17 @@ test('header create opens during an unresolved list request and a validation fai
   await load(); const mock = setup({ list: 'loading', post: async () => { const error = new Error('invalid'); error.status = 400; throw error; } });
   const view = render(app()); const user = userEvent.setup({ document: dom.window.document });
   await user.click(view.getByRole('button', { name: '합주 추가', exact: true }));
-  await view.findByRole('dialog'); await fill(view);
+  const dialog = await view.findByRole('dialog');
+  const save = within(dialog).getByRole('button', { name: '저장', exact: true });
+  const footer = save.closest('.rehearsal-form-footer');
+  assert.ok(footer);
+  assert.equal(footer.contains(view.getByLabelText('제목')), false);
+  assert.equal(save.form, view.getByLabelText('제목').form);
+  await user.click(save);
+  assert.equal(mock.calls.filter(({ options }) => options.method === 'POST').length, 0);
+  await fill(view);
   await user.click(view.getByRole('button', { name: '저장', exact: true })); await view.findByRole('alert');
+  assert.equal(footer.contains(view.getByRole('alert')), true);
   assert.equal(view.getByLabelText('제목').value, '새 합주 초안');
   assert.equal(view.getByRole('button', { name: '저장', exact: true }).disabled, false);
   assert.equal(mock.calls.filter(({ options }) => options.method === 'POST').length, 1);

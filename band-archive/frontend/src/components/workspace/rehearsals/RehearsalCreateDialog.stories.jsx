@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { userEvent } from 'storybook/test';
+import { INITIAL_VIEWPORTS } from 'storybook/viewport';
 import { WorkspaceContext } from '../WorkspaceContext.jsx';
 import { RehearsalCreateDialog } from './RehearsalCreateDialog.jsx';
 import { RehearsalForm } from './RehearsalForm.jsx';
@@ -41,6 +42,7 @@ const meta = {
   component: DialogExample,
   parameters: {
     layout: 'fullscreen',
+    viewport: { options: INITIAL_VIEWPORTS },
     docs: { description: { component: '확정 Rehearsal 생성 대화상자의 포커스 유지·닫기·저장 중 잠금 상태입니다.' } },
   },
 };
@@ -49,6 +51,10 @@ export default meta;
 
 export const NewRehearsal = {};
 
+export const MobileRehearsal = {
+  globals: { viewport: { value: 'iphone12', isRotated: false } },
+};
+
 export const Saving = {
   args: { keepSaving: true },
   play: async ({ canvas, canvasElement }) => {
@@ -56,6 +62,6 @@ export const Saving = {
     await userEvent.type(canvas.getByLabelText('날짜'), '2026-12-05');
     await userEvent.type(canvas.getByLabelText('시간'), '19:30');
     await userEvent.click(canvas.getByRole('button', { name: '저장', exact: true }));
-    canvasElement.querySelector('.rehearsal-create-dialog-body').scrollTop = 0;
+    canvasElement.querySelector('.rehearsal-form-fields').scrollTop = 0;
   },
 };
