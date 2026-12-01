@@ -60,19 +60,23 @@ export const RehearsalForm = ({ item, onDone, onCancel, onSavingChange }) => {
   return <form className="workspace-form rehearsal-form" onSubmit={save}>
     <h2>{item ? '수정' : '새로 추가'}</h2>
     {candidate.current && <p className="availability-notice">조율 후보: {candidate.current.date} · {PERIOD_LABELS[candidate.current.period]}. 정확한 합주 시각은 직접 선택해 주세요. 저장 직전 가능 상태를 다시 확인하지만 예약이나 참석을 보장하지는 않습니다.</p>}
-    <label>제목<input required name="title" value={value.title} onChange={change} /></label>
-    <label>합주 유형<select name="rehearsal_type" value={value.rehearsal_type} onChange={change}>
-      {REHEARSAL_TYPES.map(([type, text]) => <option key={type} value={type}>{type === 'UNCLASSIFIED' ? `${text} (유형 선택)` : text}</option>)}
-    </select></label>
-    {value.rehearsal_type === 'UNCLASSIFIED' && <p className="workspace-muted">기존 합주 유형은 추정하지 않았습니다. 실제 유형을 선택해 주세요.</p>}
-    <label>날짜<input required type="date" name="date" value={value.date} onChange={change} /></label>
-    <label>시간<input type="time" name="time" value={pickerTime} aria-describedby={legacyTime ? legacyTimeHint : undefined} onChange={(event) => {
-      if (event.target.value || !legacyTime) change(event);
-    }} /></label>
+    <div className="rehearsal-basics">
+      <label>제목<input required name="title" placeholder="예: 정기 합주" value={value.title} onChange={change} /></label>
+      <div className="rehearsal-date-time">
+        <label>날짜<input required type="date" name="date" value={value.date} onChange={change} /></label>
+        <label>시간<input type="time" name="time" value={pickerTime} aria-describedby={legacyTime ? legacyTimeHint : undefined} onChange={(event) => {
+          if (event.target.value || !legacyTime) change(event);
+        }} /></label>
+      </div>
+    </div>
     {legacyTime && <div className="rehearsal-legacy-time">
       <p id={legacyTimeHint} className="workspace-muted">기존 시간은 ‘{value.time}’입니다. 새 시간을 선택하면 바뀝니다.</p>
       <button type="button" className="secondary-btn" disabled={saving} onClick={() => setValue((previous) => ({ ...previous, time: '' }))}>기존 시간 지우기</button>
     </div>}
+    <label>합주 유형<select name="rehearsal_type" value={value.rehearsal_type} onChange={change}>
+      {REHEARSAL_TYPES.map(([type, text]) => <option key={type} value={type}>{type === 'UNCLASSIFIED' ? `${text} (유형 선택)` : text}</option>)}
+    </select></label>
+    {value.rehearsal_type === 'UNCLASSIFIED' && <p className="workspace-muted">기존 합주 유형은 추정하지 않았습니다. 실제 유형을 선택해 주세요.</p>}
     <label>장소<input name="location" value={value.location} maxLength={200} onChange={change} /></label>
     <BandPlacePicker bandId={band.id} workspaceKey={workspaceKey} api={api} onSelect={(location) => setValue((previous) => ({ ...previous, location }))} />
     <RehearsalSongPicker bandId={band.id} api={api} initialSongs={item?.songs} selectedIds={value.song_ids} onChange={(song_ids) => setValue((previous) => ({ ...previous, song_ids }))} />
