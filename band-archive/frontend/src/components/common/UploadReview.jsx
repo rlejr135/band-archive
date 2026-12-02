@@ -148,7 +148,8 @@ const UploadReviewForm = ({ files, band, parentVisibility, targetLabel, songs, o
             {songOptions}
           </select>
         </label>}
-        <button className="secondary-btn" type="button" disabled={busy} onClick={() => onExclude(entry.id)} aria-label={`${entry.file.name} 제외`}>제외</button>
+        <button className={songs ? 'secondary-btn upload-review-exclude' : 'secondary-btn'} type="button" disabled={busy}
+          onClick={() => onExclude(entry.id)} aria-label={`${entry.file.name} 제외`}>{songs ? '×' : '제외'}</button>
         {song && mode === 'enabled' && <small className="upload-review-help">{visibilityLabel(limited)}{visibility === 'PUBLIC' && limited ? parentNotice : ''}</small>}
       </li>;
     })}</ul>
