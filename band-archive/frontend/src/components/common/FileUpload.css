@@ -15,6 +15,19 @@
 .upload-review .upload-review-check { display: flex; gap: 10px; align-items: flex-start; line-height: 1.5; }
 .upload-review-check input { margin-top: 4px; flex: 0 0 auto; }
 .upload-review .primary-btn,.upload-review .secondary-btn { min-height: 44px; }
+.upload-review .secondary-btn.upload-review-exclude {
+  flex: 0 0 32px;
+  min-height: 32px;
+  padding: 0;
+  color: var(--color-danger);
+  border-color: transparent;
+  background-color: transparent;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+.upload-review .upload-review-exclude:hover:not(:disabled) {
+  background-color: var(--color-surface-raised);
+}
 .upload-review-help { color: var(--color-text-muted); }
 
 .drop-zone {
