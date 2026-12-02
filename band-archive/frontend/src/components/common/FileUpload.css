@@ -1,5 +1,6 @@
 .file-upload-container {
   margin: 20px 0;
+  min-width: 0;
 }
 .upload-review { margin-top: 16px; padding: 18px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
 .upload-review h3 { margin-top: 0; }
@@ -8,6 +9,20 @@
 .upload-review ul { display: grid; gap: 8px; padding: 0; list-style: none; }
 .upload-review li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center; }
 .upload-review li > span { min-width: 0; overflow-wrap: anywhere; }
+.upload-review .upload-review-song-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 32px;
+  align-items: center;
+  gap: 8px;
+}
+.upload-review .upload-review-song-headings {
+  margin: 14px 0 6px;
+  color: var(--color-text-muted);
+  font-size: .85rem;
+}
+.upload-review-song-headings + ul { margin-top: 0; }
+.upload-review-song-grid > .upload-review-help { grid-column: 1 / -1; }
+.upload-review-song-grid > select, .upload-review-bulk select { min-width: 0; width: 100%; }
 .upload-review form { display: grid; gap: 14px; }
 .upload-review-policy { display: grid; min-width: 0; gap: 14px; padding: 0; margin: 0; border: 0; }
 .upload-review label { display: grid; gap: 8px; }
@@ -16,7 +31,7 @@
 .upload-review-check input { margin-top: 4px; flex: 0 0 auto; }
 .upload-review .primary-btn,.upload-review .secondary-btn { min-height: 44px; }
 .upload-review .secondary-btn.upload-review-exclude {
-  flex: 0 0 32px;
+  width: 32px;
   min-height: 32px;
   padding: 0;
   color: var(--color-danger);

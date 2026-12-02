@@ -136,18 +136,19 @@ const UploadReviewForm = ({ files, band, parentVisibility, targetLabel, songs, o
       <button type="button" className="secondary-btn" disabled={busy || !canApplyBulk}
         onClick={() => assignSong(files.map((entry) => entry.id), bulkSong)}>모든 파일에 적용</button>
     </div>}
+    {songs && <div className="upload-review-song-grid upload-review-song-headings" aria-hidden="true">
+      <span>파일명</span><span>연결할 곡</span>
+    </div>}
     <ul>{files.map((entry) => {
       const song = songsById.get(entry.songId);
       const limited = limitedByParent || (song?.effective_visibility || song?.visibility) === 'MEMBERS';
-      return <li key={entry.id}>
+      return <li key={entry.id} className={songs ? 'upload-review-song-grid' : undefined}>
         <span>{entry.file.name}</span>
-        {songs && <label>연결할 곡
-          <select aria-label={`${entry.file.name} 연결할 곡`} value={song?.id ?? ''} disabled={busy}
+        {songs && <select aria-label={`${entry.file.name} 연결할 곡`} value={song?.id ?? ''} disabled={busy}
             onChange={(event) => assignSong([entry.id], event.target.value)}>
             <option value="">곡 선택…</option>
             {songOptions}
-          </select>
-        </label>}
+          </select>}
         <button className={songs ? 'secondary-btn upload-review-exclude' : 'secondary-btn'} type="button" disabled={busy}
           onClick={() => onExclude(entry.id)} aria-label={`${entry.file.name} 제외`}>{songs ? '×' : '제외'}</button>
         {song && mode === 'enabled' && <small className="upload-review-help">{visibilityLabel(limited)}{visibility === 'PUBLIC' && limited ? parentNotice : ''}</small>}
