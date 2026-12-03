@@ -1,12 +1,13 @@
 import React, { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useUploadController } from '../hooks/useMediaUpload';
+import { useUploadProcessingChecks } from '../hooks/useUploadProcessingChecks.js';
 import { consumeNativeUpload, nativeTargetMatches, nativeUploadResult, syncNativeProcessingStatus } from '../services/nativeUploadQueue';
 import { isUploadInProgress } from '../services/uploadPresentation';
 import { createUploadJobRegistry, createUploadTaskId, resolveNativeUploadCancellation } from '../services/uploadJobRegistry';
 import { createUploadCompletionStore } from '../services/uploadCompletionStore';
 import { getAudioRetryResult } from '../services/uploadRetryResult';
 import { retainUploadTaskHistory } from '../services/uploadTaskRetention';
-import { persistBandUploadTasks, restoreBandUploadTasks } from '../services/bandUploadTaskStore';
+import { canCheckProcessingStatus, persistBandUploadTasks, restoreBandUploadTasks } from '../services/bandUploadTaskStore';
 import { useAuth } from './AuthContext';
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -45,7 +46,7 @@ const UploadTaskProvider = ({ children, userId }) => {
       const next = { ...(previous.find((item) => item.id === id) || { id }), ...patch, updatedAt: Date.now() };
       // The browser File is only needed for a transport failure retry. Do not
       // retain completed/cancelled 1 GiB files in the global history.
-      if (!isUploadInProgress(next.status) && next.status !== 'failed') {
+      if (canCheckProcessingStatus(next) || (!isUploadInProgress(next.status) && next.status !== 'failed')) {
         delete next.file;
         registry.current.releaseSource(id);
       }
@@ -60,6 +61,8 @@ const UploadTaskProvider = ({ children, userId }) => {
       return order.flatMap((item) => kept.has(item.id) ? [kept.get(item.id)] : []);
     });
   }, []);
+
+  const checkProcessingStatus = useUploadProcessingChecks({ tasks, userId, updateTask, publishCompletion });
 
   const upload = useCallback((options) => {
     if (!active.current) return Promise.reject(new DOMException('계정이 변경되어 업로드를 중단했습니다.', 'AbortError'));
@@ -110,8 +113,19 @@ const UploadTaskProvider = ({ children, userId }) => {
       },
     }).then((media) => {
       if (!registry.current.isCurrent(id, attempt)) throw new DOMException('업로드가 취소되었습니다.', 'AbortError');
-      const status = media?.transcoding_status === 'failed' ? 'processing_failed' : (isUploadInProgress(media?.transcoding_status) ? 'processing' : 'completed');
-      updateTask(id, { status, progress: 100, mediaId: media?.id || null, error: media?.processing_error || media?.error || null });
+      const mediaId = media?.id || null;
+      const processing = media?.transcoding_status;
+      const registeredInBrowser = bandTask.bandId && !file?.id && mediaId;
+      const canCheckProcessing = canCheckProcessingStatus({ ...bandTask, target, mediaId, nativeId: file?.id, status: processing });
+      const status = processing === 'failed' ? 'processing_failed'
+        : canCheckProcessing ? (processing === 'processing' ? 'processing' : 'queued')
+          : isUploadInProgress(processing) ? 'processing' : 'completed';
+      updateTask(id, {
+        status, progress: 100, mediaId, error: media?.processing_error || media?.error || null,
+        ...(canCheckProcessing ? { processingCheckStartedAt: Date.now() } : {}),
+        ...(registeredInBrowser && status === 'processing_failed' ? { retryUnavailable: true } : {}),
+      });
+      if (registeredInBrowser) options.onStatus?.(status === 'processing_failed' ? status : 'completed', media);
       if (status === 'completed') publishCompletion(target, media, file?.id || null);
       return media;
     }).catch((error) => {
@@ -123,7 +137,7 @@ const UploadTaskProvider = ({ children, userId }) => {
   const retryTask = useCallback(async (id) => {
     const task = tasks.find((item) => item.id === id);
     if (!task) return { outcome: 'missing', media: null };
-    if (task.retryUnavailable) {
+    if (task.retryUnavailable && task.status !== 'processing_failed') {
       const error = '이전 실패 파일은 메모리 절약을 위해 보관하지 않았습니다. 파일을 다시 선택해 업로드하세요.';
       updateTask(id, { status: 'failed', error, retryUnavailable: true });
       return { outcome: 'failed', media: null, error };
@@ -201,10 +215,11 @@ const UploadTaskProvider = ({ children, userId }) => {
   }, [updateTask, upload]);
 
   const cancel = useCallback((id) => {
+    const task = tasks.find((item) => item.id === id);
+    if (canCheckProcessingStatus(task)) return;
     // Invalidate the UI attempt before aborting transport work. This prevents
     // a late XHR progress callback or multipart retry from reviving the task.
     registry.current.cancel(id);
-    const task = tasks.find((item) => item.id === id);
     controllerCancel(id, task?.nativeId || id);
     updateTask(id, { status: 'cancelled' });
   }, [controllerCancel, tasks, updateTask]);
@@ -264,6 +279,6 @@ const UploadTaskProvider = ({ children, userId }) => {
 
   const subscribeMediaCompletion = useCallback((target, listener) => completions.current.subscribe(target, listener), []);
   const completionVersion = useCallback((target) => completions.current.versionFor(target), []);
-  const value = useMemo(() => ({ ...controller, upload, uploadBatch, cancel, cancelByNativeId, retryTask, clearHistory, tasks, subscribeMediaCompletion, completionVersion }), [cancel, cancelByNativeId, clearHistory, completionVersion, controller, retryTask, subscribeMediaCompletion, tasks, upload, uploadBatch]);
+  const value = useMemo(() => ({ ...controller, upload, uploadBatch, cancel, cancelByNativeId, retryTask, checkProcessingStatus, clearHistory, tasks, subscribeMediaCompletion, completionVersion }), [cancel, cancelByNativeId, checkProcessingStatus, clearHistory, completionVersion, controller, retryTask, subscribeMediaCompletion, tasks, upload, uploadBatch]);
   return <UploadContext.Provider value={value}>{children}</UploadContext.Provider>;
 };
