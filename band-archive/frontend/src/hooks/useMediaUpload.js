@@ -195,7 +195,11 @@ export function useUploadController() {
       active.transport = bandTransport || transport;
       const media = normalizeMedia(await (isBandUpload ? uploadBandMediaFile : uploadMediaFile)({ file, target, ...(isBandUpload ? { uploadPolicy } : {}), transport: bandTransport || undefined, onProgress, onUploadState: onStatus, setSession: (session) => { active.session = session; }, isCancelled: () => active.cancelled, registerXhr: (xhr) => { if (active.cancelled) xhr.abort(); else active.xhrs.add(xhr); } }));
       if (active.cancelled) throw new DOMException('업로드가 취소되었습니다.', 'AbortError');
-      onProgress(file.size, file.size); onStatus('queued', media); onMediaUpdate?.(media);
+      onProgress(file.size, file.size);
+      onMediaUpdate?.(media);
+      // The provider tracks registered band media independently of the transfer.
+      if (isBandUpload && !file?.id) return media;
+      onStatus('queued', media);
       const readProcessing = isBandUpload
         ? (mediaId, kind) => authenticatedApi.requestJson(`/api/v2/bands/${bandId}/${kind === 'personal_log' ? 'personal-logs' : 'media'}/${mediaId}/processing`)
         : fetchMediaProcessing;

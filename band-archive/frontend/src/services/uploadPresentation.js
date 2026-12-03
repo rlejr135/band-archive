@@ -17,11 +17,14 @@ const FILE_UPLOAD_STATUS_LABELS = {
   uploading: '업로드 중',
   retry_wait: '재시도 대기 중',
   completing: '업로드 완료 처리 중',
-  completed: '음원 추출 완료',
+  completed: '업로드 완료',
 };
 
-export const getUploadStatusLabel = (status, progress = 0, variant = 'queue') => {
+export const getUploadStatusLabel = (status, progress = 0, variant = 'queue', registered = false) => {
   if (variant === 'file') return FILE_UPLOAD_STATUS_LABELS[status];
+  if (registered && status === 'queued') return '업로드 완료 · 음원 추출 대기';
+  if (registered && status === 'processing') return '업로드 완료 · 음원 추출 중';
+  if (registered && status === 'processing_failed') return '영상 업로드 완료 · 음원 추출 실패';
   return status === 'uploading' ? `업로드 ${progress}%` : STATUS_LABELS[status];
 };
 
