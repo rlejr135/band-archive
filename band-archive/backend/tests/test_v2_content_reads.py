@@ -1,6 +1,6 @@
 """Contract tests for the first tenant-scoped Phase 6 content read slice.
 
-The v2 lists are intentionally deterministic: songs use legacy id order,
+The v2 lists are intentionally deterministic: songs default to legacy id order,
 rehearsals use date/id, media uses score-desc/id, and comments use created/id.
 """
 
@@ -316,6 +316,28 @@ def test_collections_have_bounded_deterministic_pages_and_reject_bad_paging(acce
     assert second['songs'][0]['id'] > payload['songs'][0]['id']
     for query in ('limit=0', 'limit=101', 'limit=bad', 'offset=-1', 'offset=100001'):
         assert client.get(f'{base}/songs?{query}').status_code == 400
+
+
+def test_song_pages_can_order_by_registration_with_stable_ties_and_undated_last(access_app):
+    with access_app.app_context():
+        band_id = Band.query.filter_by(slug='band-b').one().id
+        undated = Song.query.filter_by(band_id=band_id).one()
+        undated.created_at = None
+        newest = datetime(2026, 2, 1)
+        first = Song(band_id=band_id, title='First', artist='B', created_at=newest)
+        second = Song(band_id=band_id, title='Second', artist='B', created_at=newest)
+        older = Song(band_id=band_id, title='Older', artist='B', created_at=datetime(2026, 1, 1))
+        hidden = Song(band_id=band_id, title='Hidden', artist='B', visibility='MEMBERS')
+        db.session.add_all((first, second, older, hidden))
+        db.session.commit()
+        expected = [second.id, first.id, older.id, undated.id]
+
+    client = access_app.test_client()
+    path = f'/api/v2/bands/{band_id}/songs?order=newest'
+    page = client.get(path + '&limit=1').get_json()
+    assert page['pagination']['next_offset'] == 1
+    rest = client.get(path + '&offset=1').get_json()
+    assert [song['id'] for song in page['songs'] + rest['songs']] == expected
 
 
 def test_rehearsal_pages_are_newest_first_with_stable_ties_and_band_scope(access_app, content_graph):
