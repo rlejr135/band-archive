@@ -421,7 +421,10 @@ def list_songs(band_id):
         Song.query.options(selectinload(Song.rehearsals)), Song, scope,
         parent_visibility=scope.band_visibility,
     ).filter(*_song_graph_sql(scope))
-    page, pagination = _page_query(query, (Song.id.asc(),), limit, offset)
+    order = (Song.id.asc(),)
+    if request.args.get('order') == 'newest':
+        order = (Song.created_at.desc().nulls_last(), Song.id.desc())
+    page, pagination = _page_query(query, order, limit, offset)
     can_feature = _can_feature_for_scope(scope)
     songs = [dict(serialize_song(scope, song), **song_archive_flags(scope, song),
                   can_feature=can_feature) for song in page]
