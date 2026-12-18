@@ -7,7 +7,7 @@ export const bandWorkspacePaths = {
   bandThemeManagement: (slug) => `/api/v2/bands/by-slug/${encodeURIComponent(slug)}/theme-management`,
   representativeMediaManagement: (slug, page) => `/api/v2/bands/by-slug/${encodeURIComponent(slug)}/manage/representative-media${pageQuery(page)}`,
   dashboard: (bandId, { month, limit = 25, offset = 0 } = {}) => `${bandBase(bandId)}/dashboard?month=${encodeURIComponent(month)}&limit=${limit}&offset=${offset}`,
-  songs: (bandId, page) => `${bandBase(bandId)}/songs${pageQuery(page)}`,
+  songs: (bandId, page) => `${bandBase(bandId)}/songs${pageQuery(page)}${page?.order === 'newest' ? '&order=newest' : ''}`,
   rehearsals: (bandId, page) => `${bandBase(bandId)}/rehearsals${pageQuery(page)}`,
   searchPlaces: (bandId, query) => `${bandBase(bandId)}/search-places?query=${encodeURIComponent(String(query || '').slice(0, 100))}`,
   song: (bandId, songId) => `${bandBase(bandId)}/songs/${Number(songId)}`,

@@ -14,7 +14,9 @@ export const useCollection = (kind) => {
     const token = ++version.current;
     setState((previous) => ({ ...previous, loading: true, error: '' }));
     try {
-      const response = await api.requestJson(bandWorkspacePaths[resource](band.id, { limit: PAGE_SIZE, offset }), requestOptions(controller.signal));
+      const page = { limit: PAGE_SIZE, offset };
+      if (resource === 'songs') page.order = 'newest';
+      const response = await api.requestJson(bandWorkspacePaths[resource](band.id, page), requestOptions(controller.signal));
       if (token !== version.current) return;
       const next = Array.isArray(response?.[resource]) ? response[resource] : [];
       setState((previous) => ({ loading: false, error: '', entries: append ? [...previous.entries, ...next] : next, pagination: response?.pagination ?? null }));
