@@ -1,4 +1,23 @@
-.workspace-row.song-list-row { min-height: 44px; }
+.song-workspace .workspace-page-heading button { flex-shrink: 0; }
+.workspace-row.song-list-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 10px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.song-list-row span, .song-list-row small { grid-column: 1 / -1; }
+.song-list-row .song-count {
+  grid-column: 2;
+  margin: 0;
+  padding: 4px 9px;
+  border-radius: var(--radius-full);
+  color: var(--primary-color);
+  background: color-mix(in srgb, var(--primary-color) 11%, transparent);
+  font-weight: 700;
+  white-space: nowrap;
+}
 .song-list-row strong { font-size: 1.0625rem; line-height: 1.4; overflow-wrap: anywhere; }
 .song-list-row span { font-size: .9375rem; line-height: 1.45; }
 .song-list-row small { font-size: .75rem; line-height: 1.4; }
@@ -9,3 +28,35 @@
   .song-list-row span { font-size: 1rem; margin-top: 5px; }
   .song-list-row small { font-size: .75rem; margin-top: 7px; }
 }
+
+body:has(.song-dialog[open]) { overflow: hidden; }
+.song-dialog {
+  width: min(560px, 100% - 24px);
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  background: var(--surface-color);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.song-dialog::backdrop { background: rgb(0 0 0 / 65%); }
+.song-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border-color);
+  color: var(--primary-color);
+}
+.song-dialog .workspace-detail {
+  max-height: calc(100dvh - 100px);
+  padding: 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.song-dialog .detail-heading h2, .song-dialog .workspace-form h2 { margin: 0; }
+.song-dialog .detail-heading p { margin: 4px 0; color: var(--text-secondary); }
+.song-dialog .workspace-detail dl { grid-template-columns: 60px minmax(0, 1fr); }

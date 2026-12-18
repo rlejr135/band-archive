@@ -1,10 +1,11 @@
 import { isActiveBandMembership } from '../../../services/bandMembership.js';
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { bandWorkspacePaths } from '../../../services/bandWorkspaceApi.js';
 import { ErrorState } from '../WorkspaceFeedback.jsx';
 import { useWorkspace } from '../WorkspaceContext.jsx';
 import { useCollection } from '../useCollection.js';
+import { seoulToday } from '../availabilityState.js';
 import { WriteGuidance } from '../WorkspaceWriteGuidance.jsx';
 import { useQueryDetail } from '../useQueryDetail.js';
 import { SongDetail } from './SongDetail.jsx';
@@ -12,6 +13,31 @@ import { SongForm } from './SongForm.jsx';
 import './SongWorkspace.css';
 
 const extractDetail = (response) => response?.song;
+const mobileQuery = '(max-width: 760px)';
+
+const rehearsalCount = (song, today) => (song.rehearsals || []).filter(({ date, rehearsal_type }) =>
+  date && date <= today && (rehearsal_type === 'REGULAR' || rehearsal_type === 'EXTRA')
+).length;
+
+const SongDialog = ({ editing, onClose, children }) => {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return <dialog className="song-dialog" ref={ref} aria-label={editing ? '곡 수정' : '곡 상세'}
+    onCancel={(event) => {
+      event.preventDefault();
+      if (!editing) onClose();
+    }}>
+    {!editing && <header>
+      <strong>곡 상세</strong>
+      <button type="button" className="secondary-btn" onClick={onClose}>닫기</button>
+    </header>}
+    <div className="workspace-detail">{children}</div>
+  </dialog>;
+};
 
 export const SongWorkspace = () => {
   const { band, workspaceKey } = useWorkspace();
@@ -33,7 +59,18 @@ const SongContentWorkspace = () => {
   } = useCollection('songs');
   const [searchParams, setSearchParams] = useSearchParams();
   const [selected, setSelected] = useState(null);
-  const [formMode, setFormMode] = useState(() => null);
+  const [formMode, setFormMode] = useState(null);
+  const [mobile, setMobile] = useState(() => Boolean(window.matchMedia?.(mobileQuery).matches));
+  useEffect(() => {
+    // Keep an edit form mounted if the phone rotates while typing.
+    if (formMode === 'edit') return;
+    const media = window.matchMedia?.(mobileQuery);
+    if (!media) return;
+    const update = () => setMobile(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, [formMode]);
   const detailParam = 'song';
   const detailValue = searchParams.get(detailParam);
   const queryDetail = useQueryDetail({
@@ -62,11 +99,10 @@ const SongContentWorkspace = () => {
     setFormMode('create');
     if (detailValue != null) clearDetailQuery();
   };
-  const deleteActive = () => {
+  const closeDetail = () => {
     setSelected(null);
     setFormMode(null);
     if (detailValue != null) clearDetailQuery();
-    refresh();
   };
   const finishEdit = () => {
     setFormMode(null);
@@ -81,10 +117,40 @@ const SongContentWorkspace = () => {
       refresh();
     }
   };
-  return <section className="workspace-page content-workspace" aria-labelledby="songs-title">
-    <div className="workspace-page-heading"><div><h1 id="songs-title">{label} 목록</h1><p>{member ? `${label}을 관리하고 재생 미디어를 확인하세요.` : `공개된 ${label}만 표시합니다.`}</p></div>{member && <button className="primary-btn" onClick={startCreate}>{label} 추가</button>}</div>
+  const today = seoulToday();
+  const detail = formMode
+    ? <SongForm key={formMode === 'edit' ? activeItem?.id : 'new'} item={formMode === 'edit' ? activeItem : null} onDone={finishEdit} onCancel={cancelEdit} />
+    : queryDetail.loading ? <p aria-live="polite">곡 정보를 불러오는 중입니다…</p>
+    : queryDetail.error ? <ErrorState message={queryDetail.error} />
+    : activeItem ? <SongDetail item={activeItem} onEdit={() => setFormMode('edit')} onDeleted={finishEdit} />
+    : !mobile && <p className="workspace-placeholder">항목을 선택하면 상세 정보와 재생 미디어를 볼 수 있습니다.</p>;
+  return <section className="workspace-page content-workspace song-workspace" aria-labelledby="songs-title">
+    <div className="workspace-page-heading">
+      <div><h1 id="songs-title">{label} 목록</h1><p>{member ? '최근 등록한 곡부터 표시합니다.' : '공개된 곡만 최신 등록순으로 표시합니다.'}</p></div>
+      {member && <button className="primary-btn" onClick={startCreate}>{label} 추가</button>}
+    </div>
     {!member && <WriteGuidance />}
-    {loading && entries.length === 0 ? <p aria-live="polite">{label}을 불러오는 중입니다…</p> : error ? <ErrorState message={error} retry={refresh} /> : entries.length === 0 && !formMode && detailValue == null ? <div className="workspace-empty"><p>표시할 {label}이 없습니다.</p>{member && <button className="secondary-btn" onClick={startCreate}>첫 {label} 추가</button>}</div> : <div className="workspace-grid"><div className="workspace-list"><ul>{entries.map(entry => <li key={entry.id}><button className={activeItem?.id === entry.id ? 'workspace-row song-list-row selected' : 'workspace-row song-list-row'} onClick={() => selectEntry(entry)}><strong>{entry.title}</strong><span>{entry.artist}</span><small>{entry.effective_visibility === 'MEMBERS' ? '멤버 전용' : '공개'} · {entry.status || (entry.songs?.length ? `${entry.songs.length}곡` : '')}</small></button></li>)}</ul>{pagination?.has_more && <button className="secondary-btn" disabled={loading} onClick={loadMore}>{loading ? '불러오는 중…' : '더 불러오기'}</button>}</div>
-      <div className="workspace-detail">{formMode ? <SongForm key={`songs:${formMode}:${formMode === 'edit' ? activeItem?.id ?? '' : 'new'}`} item={formMode === 'edit' ? activeItem : null} onDone={finishEdit} onCancel={cancelEdit} /> : detailValue != null ? queryDetail.loading ? <p aria-live="polite">{label} 정보를 불러오는 중입니다…</p> : queryDetail.error ? <ErrorState message={queryDetail.error} /> : activeItem ? <SongDetail item={activeItem} onEdit={() => setFormMode('edit')} onDeleted={deleteActive} /> : <p className="workspace-placeholder">항목을 불러오지 못했습니다.</p> : activeItem ? <SongDetail item={activeItem} onEdit={() => setFormMode('edit')} onDeleted={deleteActive} /> : <p className="workspace-placeholder">항목을 선택하면 상세 정보와 재생 미디어를 볼 수 있습니다.</p>}</div></div>}
+    {loading && entries.length === 0 ? <p aria-live="polite">곡을 불러오는 중입니다…</p>
+      : error ? <ErrorState message={error} retry={refresh} />
+      : entries.length === 0 && !formMode && detailValue == null ? <div className="workspace-empty">
+        <p>표시할 곡이 없습니다.</p>{member && <button className="secondary-btn" onClick={startCreate}>첫 곡 추가</button>}
+      </div>
+      : <div className="workspace-grid">
+        <div className="workspace-list">
+          <ul>{entries.map(entry => <li key={entry.id}>
+            <button className={`workspace-row song-list-row${activeItem?.id === entry.id ? ' selected' : ''}`}
+              aria-haspopup={mobile ? 'dialog' : undefined} onClick={() => selectEntry(entry)}>
+              <strong>{entry.title}</strong>
+              <small className="song-count">합주 {rehearsalCount(entry, today)}회</small>
+              <span>{entry.artist}</span>
+              <small>{entry.effective_visibility === 'MEMBERS' ? '멤버 전용' : '공개'}{entry.status && ` · ${entry.status}`}</small>
+            </button>
+          </li>)}</ul>
+          {pagination?.has_more && <button className="secondary-btn" disabled={loading} onClick={loadMore}>{loading ? '불러오는 중…' : '더 불러오기'}</button>}
+        </div>
+        {detail && (mobile && formMode !== 'create'
+          ? <SongDialog editing={formMode === 'edit'} onClose={closeDetail}>{detail}</SongDialog>
+          : <div className="workspace-detail">{detail}</div>)}
+      </div>}
   </section>;
 };

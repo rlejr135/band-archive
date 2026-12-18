@@ -511,6 +511,42 @@ test('place search rate limits without retrying automatically and late requests 
   } finally { globalThis.fetch = previousFetch; }
 });
 
+test('song cards request newest pages, count visible rehearsals through today and open a mobile dialog', async (t) => {
+  await load();
+  const { WorkspaceContext } = await vite.ssrLoadModule('/src/components/workspace/WorkspaceContext.jsx');
+  const { seoulToday } = await vite.ssrLoadModule('/src/components/workspace/availabilityState.js');
+  const previous = window.matchMedia;
+  const proto = window.HTMLDialogElement.prototype;
+  const { showModal, close } = proto;
+  t.after(() => { window.matchMedia = previous; Object.assign(proto, { showModal, close }); });
+  window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+  proto.showModal = function () { this.open = true; };
+  proto.close = function () { this.open = false; };
+  const pages = [];
+  const api = { requestJson: async path => {
+    if (path.includes('/media?')) return { media: [] };
+    pages.push(path);
+    if (pages.length === 2) return { songs: [{ id: 1, title: '이전 곡', rehearsals: [] }] };
+    return { songs: [{ id: 3, title: '새 곡', rehearsals: [
+      { date: '2020-01-01', rehearsal_type: 'REGULAR' }, { date: seoulToday(), rehearsal_type: 'EXTRA' },
+      { date: '2020-01-02', rehearsal_type: 'LIVE' }, { date: '2099-01-01', rehearsal_type: 'REGULAR' },
+      { date: '2020-01-03', rehearsal_type: 'UNCLASSIFIED' }, { date: '2020-01-04', rehearsal_type: 'OTHER' },
+    ] }], pagination: { has_more: true, next_offset: 20 } };
+  } };
+  const value = { api, band: { id: 7, membership: { role: 'member' } }, workspaceKey: 'song-list' };
+  const view = render(createElement(auth.AuthContext.Provider, { value: {} }, createElement(MemoryRouter, null,
+    createElement(WorkspaceContext.Provider, { value }, createElement(songScreen.SongWorkspace)))));
+  const card = await view.findByRole('button', { name: /새 곡.*합주 2회/ });
+  await userEvent.click(view.getByText('더 불러오기'));
+  await view.findByRole('button', { name: /이전 곡.*합주 0회/ });
+  assert.deepEqual(pages, [0, 20].map(offset => `/api/v2/bands/7/songs?limit=20&offset=${offset}&order=newest`));
+  await userEvent.click(card);
+  assert.equal(view.getByRole('dialog', { name: '곡 상세' }).open, true);
+  await userEvent.click(view.getByRole('button', { name: '닫기' }));
+  assert.equal(view.queryByRole('dialog') === null, true);
+  assert.equal(card.isConnected, true);
+});
+
 test('account change remounts the workspace and clears the prior form, media, and paged list', async () => {
   await load(); const previousFetch = globalThis.fetch;
   const account = (id) => ({ user: { id }, getAccessToken: async () => id, refreshSession: async () => id, signOut: async () => {} });
