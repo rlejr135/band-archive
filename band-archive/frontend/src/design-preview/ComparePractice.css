@@ -1,0 +1,95 @@
+.cp {
+  max-width: 960px; margin: auto; padding: 24px clamp(12px,3vw,36px) 32px;
+  font-variant-numeric: tabular-nums; color: var(--color-text); word-break: keep-all;
+  --muted: #a5b0a8; --edge: #334039; --panel: #1a201d;
+}
+.cp small, .cp p, .cp-meta, .cp label { color:var(--muted); font-size:13px }
+.cp button.ui-action-btn { box-shadow:none; white-space:nowrap }
+.cp nav, .cp header, .cp-row, .cp-edits, .cp-edits > div, .cp footer, .cp-transport, .cp-stage, .cp label {
+  display:flex; align-items:center; gap:10px
+}
+.cp nav { width:fit-content; margin:auto; padding:4px; background:var(--panel); border-radius:14px; gap:3px }
+.cp nav .ui-action-btn { border:none; background:transparent; color:var(--muted); padding:8px 18px }
+.cp nav [aria-pressed=true].ui-action-btn { background:#323c35; color:white }
+.cp nav [aria-pressed=true] small { color:var(--color-accent) }
+.cp header { justify-content:space-between; margin:24px 0 20px; flex-wrap:wrap }
+.cp h1, .cp h2 { margin:0; letter-spacing:-.04em; line-height:1.3 }
+.cp h1 { font-size:30px; margin-top:4px }
+.cp h2 { font-size:19px }
+.cp select { background:var(--panel); border:1px solid var(--color-border); border-radius:10px; padding:11px; font-size:14px; color:white; cursor:pointer }
+.cp-tracks { display:grid; gap:14px }
+.cp-track, .cp-empty, .cp-stage { background:var(--panel); border:1px solid var(--edge); border-radius:18px; padding:18px 24px; min-width:0 }
+.cp-current { border-color:color-mix(in srgb,var(--ink) 66%,transparent) }
+.cp-source { color:var(--ink); font-weight:700; font-size:13px; border:1px solid color-mix(in srgb,var(--ink) 25%,transparent); padding:1px 7px; border-radius:7px }
+.cp-duration { font-size:14px; color:var(--ink); margin-left:auto }
+.cp-rail { position:relative; margin:14px 12px; height:68px; isolation:isolate }
+.cp-wave { height:100%; display:flex; align-items:center; justify-content:space-between; position:relative }
+.cp-wave i { width:.45%; background:#536159; border-radius:3px }
+.cp-band { position:absolute; inset-block:0; border-inline:2px solid var(--ink); background:color-mix(in srgb,var(--ink) 11%, transparent) }
+.cp em { position:absolute; top:-3px; bottom:-3px; width:2px; background:white; box-shadow:0 0 6px #000 }
+.cp-rail input { position:absolute; top:0; left:-12px; width:calc(100% + 24px); height:100%; margin:0; padding:0; appearance:none; background:none; pointer-events:none; border:0 }
+.cp-rail input::-webkit-slider-thumb { appearance:none; cursor:ew-resize; pointer-events:auto; height:36px; width:24px; border-radius:7px; background:linear-gradient(90deg,var(--ink) 44%,#283022 44% 54%,var(--ink) 54%); box-shadow:0 2px 8px #0006 }
+.cp-rail input::-moz-range-thumb { cursor:ew-resize; pointer-events:auto; height:36px; width:24px; background:var(--ink); border-radius:7px }
+.cp-rail input:focus-visible { z-index:1; outline:1px solid var(--ink) }
+.cp-edits { justify-content:space-between }
+.cp-edits > div { background:#101512; border-radius:10px; gap:6px }
+.cp-edits span { font-size:14px; min-width:68px; text-align:center }
+.cp-edits b { color:var(--ink); margin-right:3px }
+.cp-edits .ui-action-btn, .cp-back.ui-action-btn { padding:0; font-size:20px; width:40px; background:transparent; border-color:transparent; color:#d7ddd6 }
+.cp footer { background:#222b25; padding:16px 22px; border-radius:18px; margin-top:16px; gap:28px; position:sticky; bottom:8px; z-index:2; box-shadow:0 8px 25px #0003 }
+.cp .cp-play.ui-action-btn { background:var(--color-accent); color:var(--color-on-accent); border:none; border-radius:12px; min-height:48px; min-width:140px; font-size:16px }
+.cp .cp-play.ui-action-btn:hover { background:var(--color-accent-hover) }
+.cp .cp-back.ui-action-btn { font-size:25px }
+.cp-cycle { flex:1; color:var(--muted); font-size:14px }
+.cp-cycle span { margin-left:auto; color:white; font-size:13px }
+.cp-line { position:relative; display:flex; gap:4px; margin:9px 0 2px; height:5px }
+.cp-line i { border-radius:6px; opacity:.7 }
+.cp-line em { top:-5px; bottom:-5px; width:4px; border-radius:4px }
+.cp p { margin:16px 0 2px }
+.cp > small { font-size:12px; color:#94a096 }
+.cp-mode-1 .cp-tracks { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.cp-mode-1 .cp-rail { height:46px }
+.cp-art { position:relative; overflow:hidden; border-radius:12px; margin:16px 0; background:linear-gradient(125deg,#324838,#bcd76b); padding:26px 20px; isolation:isolate }
+.cp-art-1 { background:linear-gradient(125deg,#253754,#79b1d6) }
+.cp-art b { font-size:30px; letter-spacing:-.05em; display:block }
+.cp-art small { color:#fff; font-size:11px; letter-spacing:.18em }
+.cp-disc { position:absolute; height:180%; aspect-ratio:1; border-radius:50%; top:-28%; right:-10%; background:radial-gradient(circle,#101510 2%,var(--ink) 2% 28%,transparent 28%),repeating-radial-gradient(circle,#17211c 0 2px,#29332e 2px 3px); z-index:-1; box-shadow:0 4px 20px #0006 }
+.cp-art-1 .cp-disc { border-radius:12px; transform:rotate(25deg); background:repeating-linear-gradient(90deg,transparent 0 20px,#94badf 20px 22px),repeating-linear-gradient(0deg,#182d41 0 43px,#64839e 43px 48px) }
+.cp-mode-2 { max-width:740px }
+.cp-stage { display:flex; justify-content:space-around; margin-bottom:14px; background:radial-gradient(ellipse at top right,color-mix(in srgb,var(--now) 15%,#171d19),#141915); padding:16px }
+.cp-stage h2 { font-size:40px; color:var(--now); margin:4px 0 }
+.cp-stage span { font-size:14px }
+.cp-dial { display:grid; place-items:center; width:146px; aspect-ratio:1; border-radius:50%; background:conic-gradient(var(--now) var(--fill),#45504a 0) }
+.cp-dial strong { background:#171d19; width:92%; height:92%; border-radius:50%; display:grid; align-content:center; text-align:center; font-size:38px; line-height:1.25 }
+.cp-mode-2 .cp-track { padding:12px 20px }
+.cp-mode-2 .cp-rail { height:30px; margin-block:10px }
+@media(max-width:850px){
+  .cp-mode-1 .cp-tracks { grid-template-columns:1fr }
+  .cp-art { padding:10px 18px; margin:10px 0 }
+  .cp-art b { font-size:22px }
+}
+@media(max-width:580px){
+  .cp { padding:12px 10px 24px }
+  .cp nav { width:100% }
+  .cp nav .ui-action-btn { flex:1; font-size:12px; padding:4px; gap:4px }
+  .cp nav small { font-size:10px }
+  .cp header { margin:14px 4px }
+  .cp h1 { font-size:24px }
+  .cp label { width:100% }
+  .cp select { flex:1 }
+  .cp .cp-track { padding:12px 10px }
+  .cp-rail { height:50px }
+  .cp-tracks { gap:10px }
+  .cp-edits { gap:4px }
+  .cp-edits > div { gap:0; flex:1; justify-content:space-between }
+  .cp-edits .ui-action-btn { width:32px }
+  .cp-edits span { min-width:56px; font-size:12px }
+  .cp footer { flex-direction:column-reverse; gap:12px; padding:14px; bottom:0 }
+  .cp-cycle,.cp-transport { width:100% }
+  .cp-play { flex:1 }
+  .cp-dial { width:110px }
+  .cp-dial strong { font-size:30px }
+  .cp-stage h2 { font-size:32px }
+  .cp-row { gap:6px }
+  .cp-meta,.cp-duration { font-size:12px }
+}
