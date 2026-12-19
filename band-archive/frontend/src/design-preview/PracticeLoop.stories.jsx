@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { INITIAL_VIEWPORTS } from 'storybook/viewport';
-import { formatPracticeTime, validatePracticeLoop } from '../services/practicePlayback.js';
+import { formatPracticeTime, getPracticeLoopDecision, validatePracticeLoop } from '../services/practicePlayback.js';
+import sample from './practice-sample.webm?no-inline';
+import MediaPlayer from '../components/common/MediaPlayer.jsx';
 import './PracticeLoop.css';
 
-const duration = 184;
-const example = { start: 48, end: 82 };
+const example = { start: 8, end: 16 };
 const empty = { start: null, end: null };
 const options = [
   ['한 줄 도구막대', '재생 화면을 넓게 쓰면서 구간을 바로 바꿔요.'],
@@ -20,7 +21,7 @@ function Icon({ reset = false }) {
   </svg>;
 }
 
-function Wave({ start, end, position, active }) {
+function Wave({ start, end, position, duration, active }) {
   return <div className="lp-wave" aria-hidden="true">
     {Array.from({ length: 88 }, (_, i) => {
       const point = i / 87 * duration;
@@ -32,27 +33,20 @@ function Wave({ start, end, position, active }) {
   </div>;
 }
 
-function LoopOption({ index, position, preset }) {
-  const [range, setRange] = useState(preset ? example : empty);
-  const [active, setActive] = useState(preset);
+function LoopOption({ index, position, duration, range, active, mark, toggle, clearRange }) {
   const { start, end } = range;
   const { valid, reason } = validatePracticeLoop({ ...range, duration });
   const single = index === 3;
-  const mark = (point) => {
-    const next = { ...range, [point]: position };
-    setRange(next);
-    setActive((single || active) && validatePracticeLoop({ ...next, duration }).valid);
-  };
-  const marker = (point) => <button className="ui-action-btn lp-marker" onClick={() => mark(point)}
+  const marker = (point) => <button className="ui-action-btn lp-marker" disabled={!duration} onClick={() => mark(point)}
     aria-label={`현재 위치를 ${point === 'start' ? '시작' : '끝'}으로 설정`}>
     <span>{point === 'start' ? 'A' : 'B'}{index === 1 && (point === 'start' ? ' 시작' : ' 끝')}</span>
     <strong>{time(range[point])}</strong>
   </button>;
   const clear = <button className="ui-action-btn lp-reset" aria-label="구간 지우기" title="구간 지우기"
-    disabled={start === null && end === null} onClick={() => { setRange(empty); setActive(false); }}><Icon reset /></button>;
+    disabled={start === null && end === null} onClick={clearRange}><Icon reset /></button>;
   const repeat = <button className="ui-action-btn lp-repeat" aria-pressed={active} disabled={!valid}
-    onClick={() => setActive(!active)}><Icon />{active ? '반복 중' : '반복'}</button>;
-  const message = valid ? `${end - start}초 구간 · ${active ? '반복 중' : '반복 꺼짐'}`
+    onClick={toggle}><Icon />{active ? '반복 중' : '반복'}</button>;
+  const message = valid ? `${Number((end - start).toFixed(1))}초 구간 · ${active ? '반복 중' : '반복 꺼짐'}`
     : start === null && end === null ? '시작할 위치를 정해 주세요.'
     : start === null ? '시작 위치를 찍어 주세요.' : end === null ? '끝 위치를 찍어 주세요.' : reason;
   return <article className={`lp-option lp-${index}`} aria-label={options[index][0]}>
@@ -64,18 +58,18 @@ function LoopOption({ index, position, preset }) {
         <div className="lp-row">{marker('start')}{marker('end')}</div>
         <div className="lp-row">
           <button className="ui-action-btn lp-switch" role="switch" aria-checked={active}
-            onClick={() => setActive(!active)} disabled={!valid}><Icon />구간 반복<i /></button>
+            onClick={toggle} disabled={!valid}><Icon />구간 반복<i /></button>
           {clear}
         </div>
       </>}
       {index === 2 && <>
-        <Wave {...range} position={position} active={active} />
+        <Wave {...range} position={position} duration={duration || 1} active={active} />
         <div className="lp-row">{marker('start')}{repeat}{marker('end')}{clear}</div>
       </>}
       {single && <>
         <div className="lp-interval"><span>A</span>{time(start)}<i /><span>B</span>{time(end)}</div>
         <div className="lp-row">
-          {valid ? repeat : <button className="ui-action-btn lp-step" onClick={() => mark(start === null ? 'start' : 'end')}>
+          {valid ? repeat : <button className="ui-action-btn lp-step" disabled={!duration} onClick={() => mark(start === null ? 'start' : 'end', true)}>
             {start === null ? '시작점 찍기' : '끝점 찍고 반복'} · {time(position)}
           </button>}
           {clear}
@@ -87,24 +81,65 @@ function LoopOption({ index, position, preset }) {
 }
 
 function LoopComparison() {
-  const [position, setPosition] = useState(64);
-  const [preset, setPreset] = useState(true);
-  const [version, setVersion] = useState(0);
+  const video = useRef(null);
+  const [position, setPosition] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [range, setRange] = useState(empty);
+  const [active, setActive] = useState(false);
+  const [error, setError] = useState('');
+
+  const seek = seconds => {
+    video.current.currentTime = seconds;
+    setPosition(seconds);
+  };
+  const startLoop = next => {
+    setActive(true);
+    seek(next.start);
+    video.current.play().catch(cause => {
+      if (cause.name !== 'AbortError') setError('영상의 재생 버튼을 눌러 주세요.');
+    });
+  };
+  const mark = (point, autoStart = false) => {
+    const time = video.current.currentTime;
+    const next = point === 'start' ? { start: time, end: null } : { ...range, end: time };
+    setRange(next);
+    if (!validatePracticeLoop({ ...next, duration }).valid) setActive(false);
+    else if (autoStart) startLoop(next);
+  };
+  const clearRange = () => { setRange(empty); setActive(false); };
+  const toggle = () => active ? setActive(false) : startLoop(range);
+  const sync = ({ currentTarget: media }) => {
+    const decision = getPracticeLoopDecision({ ...range, time: media.currentTime, duration, enabled: active });
+    if (decision.shouldLoop && !media.paused && !media.seeking) seek(decision.seekTime);
+    else setPosition(media.currentTime);
+  };
   return <main className="loop-preview">
-    <header>
-      <h1>구간 반복</h1>
-      <div className="lp-presets">{['처음부터 설정', '반복 중 예시'].map((label, i) =>
-        <button className="ui-action-btn" key={label} aria-pressed={preset === Boolean(i)}
-          onClick={() => { setPreset(Boolean(i)); setPosition(i ? 64 : 48); setVersion(v => v + 1); }}>{label}</button>)}</div>
+    <header className="lp-player">
+      <video ref={video} controls playsInline preload="auto" aria-label="합주 연습 샘플" src={sample}
+        onLoadedMetadata={event => setDuration(event.currentTarget.duration)}
+        onTimeUpdate={sync} onSeeked={sync}
+        onPlay={() => setError('')} onEnded={() => { if (active) startLoop(range); }}
+        onError={() => setError('샘플 영상을 불러오지 못했습니다.')} />
+      <div className="lp-panel">
+        <div className="lp-tools">
+          <h1>구간 반복</h1>
+          <div className="lp-presets">
+            <button className="ui-action-btn" disabled={!duration} onClick={() => { clearRange(); seek(0); }}>처음부터 설정</button>
+            <button className="ui-action-btn" disabled={!duration} onClick={() => { setRange(example); startLoop(example); }}><Icon />반복 예시</button>
+          </div>
+        </div>
+        <p>영상 재생 중 시작과 끝을 찍어 보세요. 네 시안에 같은 구간이 적용됩니다.</p>
+        <div className="lp-position">
+          <strong>{time(position)}</strong>
+          <input type="range" aria-label="재생 위치" min="0" max={duration} step="0.1" disabled={!duration}
+            value={position} onChange={event => seek(Number(event.target.value))} aria-valuetext={time(position)} />
+          <span>{time(duration)}</span>
+        </div>
+        {error && <small role="alert">{error}</small>}
+      </div>
     </header>
-    <div className="lp-position">
-      <label htmlFor="practice-position">재생 위치</label>
-      <strong>{time(position)}</strong>
-      <input type="range" id="practice-position" min="0" max={duration} value={position} onChange={e => setPosition(Number(e.target.value))} aria-valuetext={time(position)} />
-      <span>{time(duration)}</span>
-    </div>
-    <section className="lp-grid" key={version}>{options.map(([label], index) =>
-      <LoopOption key={label} index={index} position={position} preset={preset} />)}</section>
+    <section className="lp-grid">{options.map(([label], index) =>
+      <LoopOption key={label} index={index} {...{ position, duration, range, active, mark, toggle, clearRange }} />)}</section>
   </main>;
 }
 
@@ -113,5 +148,11 @@ export default {
   component: LoopComparison,
   parameters: { layout: 'fullscreen', viewport: { options: INITIAL_VIEWPORTS } },
 };
+export const Player = {
+  render: () => <main style={{ maxWidth: 720, margin: '0 auto', padding: 'clamp(8px, 3vw, 24px)' }}>
+    <MediaPlayer preload="auto" file={{ type: 'video', name: '합주 연습 · 120 BPM', url: sample, audio_url: sample }} />
+  </main>,
+};
+export const PlayerMobile = { ...Player, globals: { viewport: { value: 'iphone12', isRotated: false } } };
 export const Compare = {};
 export const Mobile = { globals: { viewport: { value: 'iphone12', isRotated: false } } };
