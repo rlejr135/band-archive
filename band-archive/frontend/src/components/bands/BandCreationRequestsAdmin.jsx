@@ -72,7 +72,10 @@ export const BandCreationRequestsAdmin = () => {
       if (mountedRef.current && sessionRef.current === operationIdentity) await load();
     } catch (error) {
       if (mountedRef.current && sessionRef.current === operationIdentity) {
-        setState((current) => ({ ...current, requests: error?.status === 401 || error?.status === 403 ? [] : current.requests, error: messageFor(error) }));
+        const message = action === 'approve' && error?.status === 409
+          ? `“${request.name}” 승인 중 충돌이 발생해 요청이 대기 중입니다. 주소(${request.slug})가 이미 사용 중이면 이 요청을 거절할 수 있습니다.`
+          : messageFor(error);
+        setState((current) => ({ ...current, requests: error?.status === 401 || error?.status === 403 ? [] : current.requests, error: message }));
         if (error?.status === 401 || error?.status === 403) setAccessDenied(true);
       }
     } finally {

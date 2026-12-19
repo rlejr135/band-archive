@@ -235,6 +235,28 @@ test('creation form has one in-flight submit and reports its status', async () =
   try { const view = render(createElement(App, { entry: '/bands/request', create: true })); await userEvent.type(view.getByLabelText('밴드 이름'), '새 밴드'); await userEvent.type(view.getByLabelText('밴드 영어명'), 'new-band'); await userEvent.click(view.getByRole('button', { name: '중복 확인' })); await view.findByText('사용 가능한 주소입니다.'); const button = view.getByRole('button', { name: '생성 요청 보내기' }); await userEvent.click(button); await userEvent.click(button); assert.equal(writes, 1); await act(async () => first.resolve(response({ request: { name: '새 밴드', status: 'pending' } }, 201))); await view.findByText(/승인 대기 중/); } finally { globalThis.fetch = previous; }
 });
 
+test('resubmitting a pending slug separates the unsaved draft from the accepted request', async () => {
+  await load(); const previous = globalThis.fetch;
+  const request = { name: '푸른비', slug: 'blue-rain', description: '초안', status: 'pending' };
+  globalThis.fetch = async (url) => String(url).includes('band-slugs/availability')
+    ? response({ slug: request.slug, available: true }) : response({ created: false, request });
+  try {
+    const view = render(createElement(App, { entry: '/bands/request', create: true }));
+    await user.type(view.getByLabelText('밴드 이름'), '다른 이름');
+    await user.type(view.getByLabelText('밴드 영어명'), request.slug);
+    await user.type(view.getByLabelText('소개'), '최종본');
+    await user.click(view.getByRole('button', { name: '중복 확인' }));
+    await view.findByText('사용 가능한 주소입니다.');
+    await user.click(view.getByRole('button', { name: '생성 요청 보내기' }));
+    await view.findByText(/변경 사항이 저장되지 않았습니다/);
+    assert.ok(view.getByText(/푸른비.*승인 대기 중/));
+    assert.ok(view.getByText(/접수된 소개.*초안/));
+    assert.equal(view.getByLabelText('소개').value, '최종본');
+    await user.clear(view.getByLabelText('소개'));
+    assert.equal(view.queryByText(/승인 대기 중/) === null, true);
+  } finally { globalThis.fetch = previous; }
+});
+
 test('slug availability is explicit, edit invalidates stale replies, and preview uses the current origin', async () => {
   await load(); const previous = globalThis.fetch; const checks = [];
   globalThis.fetch = async (url, options = {}) => { const wait = deferred(); checks.push({ url: String(url), options, wait }); return wait.promise; };

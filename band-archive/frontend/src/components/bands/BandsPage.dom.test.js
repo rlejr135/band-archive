@@ -179,6 +179,23 @@ test('admin page verifies server role, loads pending requests, confirms and refr
   } finally { window.confirm = previousConfirm; globalThis.fetch = previousFetch; }
 });
 
+test('approval conflict explains address contention and leaves rejection available', async () => {
+  await load(); const previousFetch = globalThis.fetch; const previousConfirm = window.confirm;
+  window.confirm = () => true;
+  globalThis.fetch = async (url, options = {}) => {
+    if (String(url).endsWith('/api/v2/me')) return response({ user: { is_platform_admin: true } });
+    if (options.method === 'PATCH') return response({ error: 'Band slug is already in use.' }, 409);
+    return response({ requests: [{ id: 42, name: '푸른비', slug: 'blue-rain', status: 'pending' }] });
+  };
+  try {
+    const authValue = { user: { id: 'admin' }, getAccessToken: async () => 'admin-token', loading: false };
+    const view = render(createElement(auth.AuthContext.Provider, { value: authValue }, createElement(MemoryRouter, null, createElement(admin.BandCreationRequestsAdminRoute))));
+    await userEvent.click(await view.findByRole('button', { name: '승인' }));
+    await view.findByText(/푸른비.*대기 중.*blue-rain.*사용 중.*거절/);
+    assert.equal(view.getByRole('button', { name: '거절' }).disabled, false);
+  } finally { window.confirm = previousConfirm; globalThis.fetch = previousFetch; }
+});
+
 test('superadmin deletion is a manual target-only request with required reason and exact confirmation', async () => {
   await load(); const previousFetch = globalThis.fetch; const previousConfirm = window.confirm; const calls = []; let confirmed = '';
   window.confirm = (message) => { confirmed = message; return true; };
