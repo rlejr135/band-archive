@@ -182,11 +182,12 @@ def test_gallery_restriction_covers_logo_featured_intro_dashboard_and_management
 
 
 @pytest.mark.parametrize('kind,path,key', [('announcement', 'announcement', None), ('suggestion', 'suggestions', 'suggestions')])
-def test_text_restrictions_conceal_public_content(access_app, rights_graph, write_client, kind, path, key):
+def test_text_restrictions_conceal_public_content(access_app, rights_graph, write_client, principals, kind, path, key):
     change(access_app, rights_graph, kind)
     response = write_client.get(f'/api/v2/bands/{rights_graph["band"]}/{path}')
     if key is None:
         assert response.status_code == 404
+        assert write_client.get(f'/api/v2/bands/{rights_graph["band"]}/{path}', headers=principals['owner']).status_code == 404
     else:
         assert response.status_code == 200 and response.get_json()[key] == []
 
