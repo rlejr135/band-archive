@@ -49,6 +49,20 @@ def _request(client, headers, band_id, operation):
             else client.put(path, headers=headers['admin'], json={'content': 'Updated announcement'}))
 
 
+def test_managers_can_read_empty_announcement_then_publish_and_reload(access_app, write_client, principals):
+    path = f'/api/v2/bands/{_band_id(access_app)}/announcement'
+    for role in ('owner', 'admin'):
+        response = write_client.get(path, headers=principals[role])
+        assert response.status_code == 200
+        assert response.get_json() == {'announcement': None}
+    for role in ('member', 'outsider'):
+        assert write_client.get(path, headers=principals[role]).status_code == 404
+    owner = principals['owner']
+    assert write_client.get('/api/v2/bands/999999/announcement', headers=owner).status_code == 404
+    assert write_client.put(path, headers=owner, json={'content': 'First notice'}).status_code == 200
+    assert write_client.get(path, headers=owner).get_json()['announcement']['content'] == 'First notice'
+
+
 @pytest.mark.parametrize('operation', ['create', 'update', 'clear'])
 @pytest.mark.parametrize('failure', ['audit_flush', 'commit', 'serializer', 'jsonify'])
 def test_announcement_failure_rolls_back_content_metadata_and_audit(

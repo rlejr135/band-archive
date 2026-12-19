@@ -825,6 +825,10 @@ def get_featured_gallery(band_id):
 def get_band_announcement(band_id):
     scope = _scope(band_id)
     values = _announcement_query(scope).order_by(Announcement.id.asc()).limit(2).all()
+    if not values and scope.can_manage:
+        # A hidden or malformed row must never look like an empty editor.
+        if db.session.query(Announcement.id).filter_by(band_id=scope.band_id).first() is None:
+            return jsonify({'announcement': None})
     if len(values) != 1:
         raise NotFoundError('Resource not found')
     return jsonify({'announcement': serialize_announcement(scope, values[0])})
