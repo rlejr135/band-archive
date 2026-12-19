@@ -24,7 +24,7 @@ const RehearsalDates = ({ song, today, popover, setPopover }) => {
   const trigger = useRef(null);
   const id = useId();
   const dates = (song.rehearsals || []).filter(({ date, rehearsal_type }) =>
-    date <= today && validDay(date) && (rehearsal_type === 'REGULAR' || rehearsal_type === 'EXTRA')
+    validDay(date) && date <= today && rehearsal_type !== 'LIVE'
   ).map(({ date }) => date);
   const open = popover?.songId === song.id;
   useEffect(() => {
@@ -173,7 +173,7 @@ const SongContentWorkspace = () => {
     : queryDetail.loading ? <p aria-live="polite">곡 정보를 불러오는 중입니다…</p>
     : queryDetail.error ? <ErrorState message={queryDetail.error} />
     : activeItem ? <SongDetail item={activeItem} onEdit={() => setFormMode('edit')} onDeleted={finishEdit} />
-    : !mobile && <p className="workspace-placeholder">항목을 선택하면 상세 정보와 재생 미디어를 볼 수 있습니다.</p>;
+    : !mobile && <p className="workspace-placeholder">곡을 선택하면 상세 정보와 합주 미디어를 볼 수 있습니다.</p>;
   return <section className="workspace-page content-workspace song-workspace" aria-labelledby="songs-title">
     <div className="workspace-page-heading">
       <div><h1 id="songs-title">{label} 목록</h1><p>{member ? '최근 등록한 곡부터 표시합니다.' : '공개된 곡만 최신 등록순으로 표시합니다.'}</p></div>

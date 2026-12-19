@@ -531,18 +531,20 @@ test('song cards request newest pages, count visible rehearsals through today an
       { date: '2020-01-01', rehearsal_type: 'REGULAR' }, { date: seoulToday(), rehearsal_type: 'EXTRA' },
       { date: '2020-01-02', rehearsal_type: 'LIVE' }, { date: '2099-01-01', rehearsal_type: 'REGULAR' },
       { date: '2020-01-03', rehearsal_type: 'UNCLASSIFIED' }, { date: '2020-01-04', rehearsal_type: 'OTHER' },
+      { date: '2020-02-31', rehearsal_type: 'OTHER' },
     ] }], pagination: { has_more: true, next_offset: 20 } };
   } };
   const value = { api, band: { id: 7, membership: { role: 'member' } }, workspaceKey: 'song-list' };
   const view = render(createElement(auth.AuthContext.Provider, { value: {} }, createElement(MemoryRouter, null,
     createElement(WorkspaceContext.Provider, { value }, createElement(songScreen.SongWorkspace)))));
   const card = await view.findByRole('button', { name: /새 곡/ });
-  const badge = view.getByRole('button', { name: '합주 2회' });
+  const badge = view.getByRole('button', { name: '합주 4회' });
   const user = userEvent.setup({ document });
   assert.equal(card.contains(badge), false);
   await user.hover(badge);
   const history = view.getByRole('region', { name: '새 곡 합주 날짜' });
-  assert.deepEqual([...history.querySelectorAll('time')].map(item => item.dateTime), [seoulToday(), '2020-01-01']);
+  assert.deepEqual([...history.querySelectorAll('time')].map(item => item.dateTime),
+    [seoulToday(), '2020-01-04', '2020-01-03', '2020-01-01']);
   await user.unhover(badge);
   assert.equal(badge.getAttribute('aria-expanded'), 'false');
   await user.pointer({ target: badge, keys: '[TouchA]' });
