@@ -33,7 +33,7 @@ export function comparisonPlayback(youtube, media, report) {
       youtube.pauseVideo();
       media.currentTime = at;
       media.play().catch(() => {
-        if (token === generation) pause('연습곡 재생이 차단됐습니다. 이어 듣기를 눌러 주세요.');
+        if (token === generation) pause('합주 미디어 재생이 차단됐습니다. 이어 듣기를 눌러 주세요.');
       });
     }
   }

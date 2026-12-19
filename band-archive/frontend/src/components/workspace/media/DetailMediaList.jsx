@@ -1,7 +1,7 @@
 import { useWorkspace } from '../WorkspaceContext.jsx';
 import { PlaybackMedia } from './PlaybackMedia.jsx';
 
-export const DetailMediaList = ({ detailMedia, emptyMessage = '표시할 미디어가 없습니다.' }) => {
+export const DetailMediaList = ({ detailMedia, song, emptyMessage = '표시할 미디어가 없습니다.' }) => {
   const { band, api, workspaceKey } = useWorkspace();
   const { mediaState, loadMedia, refreshAuthoritativeMedia, updateMedia, refreshStale } = detailMedia;
   const { loading, error, pages, pagination } = mediaState;
@@ -19,6 +19,7 @@ export const DetailMediaList = ({ detailMedia, emptyMessage = '표시할 미디�
         {pages.flatMap((page) => page.media.map((media) => <PlaybackMedia
           key={media.id}
           media={media}
+          song={song}
           band={band}
           api={api}
           workspaceKey={workspaceKey}
@@ -35,5 +36,5 @@ export const DetailMediaList = ({ detailMedia, emptyMessage = '표시할 미디�
     </>;
   }
 
-  return <><h3>재생 미디어</h3>{content}</>;
+  return <><h3>{song ? '합주 미디어' : '재생 미디어'}</h3>{content}</>;
 };

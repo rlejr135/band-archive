@@ -43,6 +43,6 @@ const SongDetailContent = ({
     <SongPublicOverride song={song} band={band} api={api} onSaved={savePublicOverride} />
     <dl><dt>상태</dt><dd>{item.status || '-'}</dd><dt>장르</dt><dd>{item.genre || '-'}</dd><dt>메모</dt><dd>{item.memo || '-'}</dd></dl>
     {isActiveBandMembership(band.membership) && <BandUploadInput band={band} songId={item.id} parentVisibility={item.effective_visibility || item.visibility} onMediaComplete={refreshAuthoritativeMedia} />}
-    <DetailMediaList detailMedia={detailMedia} emptyMessage="표시할 미디어가 없습니다. 업로드는 준비 중입니다." />
+    <DetailMediaList detailMedia={detailMedia} song={song} />
   </article>;
 };

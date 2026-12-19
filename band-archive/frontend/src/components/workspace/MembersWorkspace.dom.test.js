@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { after, afterEach } from 'node:test';
 import { JSDOM } from 'jsdom';
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { createElement as h } from 'react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { createServer } from 'vite';
@@ -107,6 +107,7 @@ test('personal log URL refresh replaces the selected ID source and preserves pag
     await waitFor(() => assert.equal(view.container.querySelector('audio')?.getAttribute('src'), 'https://media.invalid/source-1.m4a'));
     assert.equal(view.getByRole('combobox', { name: '재생 속도' }).options.length, 4);
     assert.equal(view.getByRole('button', { name: 'A-B 구간 반복' }) !== null, true);
+    assert.equal(view.queryByRole('button', { name: '원곡과 비교' }), null);
     fireEvent.error(view.container.querySelector('audio'));
     await waitFor(() => assert.equal(view.container.querySelector('audio')?.getAttribute('src'), 'https://media.invalid/source-2.m4a'));
     fireEvent.error(view.container.querySelector('audio')); assert.equal(reads, 2);
@@ -116,44 +117,65 @@ test('personal log URL refresh replaces the selected ID source and preserves pag
   } finally { globalThis.fetch = previousFetch; }
 });
 
-test('comparison reads only the current band songs on demand, handles pagination and removes the embed on close', async t => {
+test('only song detail compares playable media with its own original, including later pages', async t => {
   await load();
+  const { SongDetail } = await vite.ssrLoadModule('/src/components/workspace/songs/SongDetail.jsx');
+  const { RehearsalDetail } = await vite.ssrLoadModule('/src/components/workspace/rehearsals/RehearsalDetail.jsx');
   const dialogs = dom.window.HTMLDialogElement.prototype;
   dialogs.showModal = function () { this.open = true; };
   dialogs.close = function () { this.open = false; };
   t.after(() => { delete dialogs.showModal; delete dialogs.close; });
   const requests = [];
+  const audio = { id: 17, display_name: 'Take', file_type: 'audio', playback: { audio_url: 'https://media.invalid/take.m4a' } };
+  const video = { id: 18, display_name: 'Encore', file_type: 'video', playback: { video_url: 'https://media.invalid/encore.mp4' } };
   const api = { requestJson: async path => {
+    if (path.includes('/comments?')) return { comments: [] };
     requests.push(path);
-    if (path.endsWith('/processing')) return {};
-    if (path.includes('offset=20')) return { songs: [{ id: 5, title: 'Original', link: 'https://youtu.be/M7lc1UVf-VE?si=unused' }] };
-    return { songs: [{ id: 1, title: 'Unsafe', link: 'https://youtube.com.example/watch?v=M7lc1UVf-VE' }],
+    if (path.includes('offset=20')) return { media: [video], pagination: { has_more: false } };
+    return { media: [audio, { ...audio, id: 19, display_name: 'Pending', playback: {} },
+      { id: 20, display_name: 'Sheet', file_type: 'file', playback: { url: 'https://media.invalid/sheet.pdf' } }],
       pagination: { has_more: true, next_offset: 20 } };
   } };
-  const log = { id: 17, title: 'Take', file_type: 'audio', playback: { audio_url: 'https://media.invalid/take.m4a' } };
   window.YT = { Player: class { destroy() {} } };
   t.after(() => { delete window.YT; });
-  const view = render(h(auth.AuthContext.Provider, { value: authValue },
+  const app = (component, link) => h(auth.AuthContext.Provider, { value: authValue },
     h(context.WorkspaceContext.Provider, { value: { band, api, workspaceKey: 'alpha' } },
-      h(playback.PersonalLogPlayback, { log, workspaceKey: 'alpha:1' }))));
-  assert.equal(requests.length, 1);
-  fireEvent.click(view.getByRole('button', { name: '원곡과 비교' }));
-  await view.findByRole('option', { name: /Unsafe/ });
-  assert.match(requests[1], /bands\/41\/songs\?/);
-  const select = view.getByRole('combobox', { name: '밴드 곡' });
-  fireEvent.change(select, { target: { value: '1' } });
-  assert.match(view.getByRole('status').textContent, /링크가 없습니다/);
+      h(component, { item: { id: 5, title: 'Original', link, songs: [] } })));
+  const view = render(app(SongDetail, 'https://youtube.com.example/watch?v=M7lc1UVf-VE'));
+  await view.findByText('Take');
+  assert.ok(view.getByRole('heading', { name: '합주 미디어' }));
+  const compare = { name: '원곡과 비교' };
+  const dialog = () => within(view.getByRole('dialog', compare));
   assert.equal(view.container.querySelector('iframe'), null);
-  fireEvent.click(view.getByRole('button', { name: '곡 더 보기' }));
-  await view.findByRole('option', { name: /Original/ });
-  fireEvent.change(select, { target: { value: '5' } });
+  fireEvent.click(view.getByRole('button', compare));
+  assert.match(dialog().getByRole('status').textContent, /원곡 링크를 등록/);
+  assert.equal(view.container.querySelector('iframe'), null);
+  fireEvent.click(dialog().getByRole('button', { name: '닫기' }));
+  assert.equal(requests.length, 1);
+  const link = 'https://youtu.be/M7lc1UVf-VE?si=unused';
+  view.rerender(app(SongDetail, link));
+  fireEvent.click(view.getByRole('button', { name: '미디어 더 불러오기' }));
+  await view.findByText('Encore');
+  const buttons = view.getAllByRole('button', compare);
+  assert.equal(buttons.length, 2);
+  fireEvent.click(buttons[1]);
   const frame = await view.findByTitle('YouTube 원곡');
   assert.match(frame.src, /^https:\/\/www\.youtube-nocookie\.com\/embed\/M7lc1UVf-VE\?/);
   assert.ok(!frame.src.includes('unused'));
-  assert.equal(view.container.querySelectorAll('audio').length, 1);
-  fireEvent.click(view.getByRole('button', { name: '닫기' }));
+  assert.equal(dialog().queryByRole('combobox'), null);
+  assert.equal(frame.closest('dialog').querySelector('video').src, video.playback.video_url);
+  fireEvent.click(dialog().getByRole('button', { name: '닫기' }));
   assert.equal(frame.isConnected, false);
-  assert.ok(view.getByRole('button', { name: 'A-B 구간 반복' }));
+  assert.ok(within(buttons[1].closest('.workspace-media')).getByRole('button', { name: 'A-B 구간 반복' }));
+  fireEvent.click(buttons[0]);
+  const audioFrame = await view.findByTitle('YouTube 원곡');
+  assert.equal(audioFrame.closest('dialog').querySelector('audio').src, audio.playback.audio_url);
+  assert.equal(requests.length, 2);
+  for (const path of requests) assert.match(path, /bands\/41\/songs\/5\/media\?/);
+  view.rerender(app(RehearsalDetail, link));
+  await view.findByText('Take');
+  assert.equal(audioFrame.isConnected, false);
+  assert.equal(view.queryByRole('button', compare), null);
 });
 
 test('completed personal video processing refreshes the parent playback page once without treating status as a source', async () => {

@@ -4,15 +4,14 @@
   font-variant-numeric:tabular-nums; word-break:keep-all; overflow-wrap:anywhere; margin:auto;
 }
 .pc-dialog::backdrop { background:#050906cd }
-.pc-dialog header,.pc-picker,.pc-title,.pc-edits,.pc-edits>div,.pc-dialog footer,.pc-order {
+.pc-dialog header,.pc-title,.pc-edits,.pc-edits>div,.pc-dialog footer,.pc-order {
   display:flex; align-items:center; gap:10px
 }
 .pc-dialog header,.pc-edits { justify-content:space-between }
 .pc-dialog h2 { font-size:26px; margin:0 }
-.pc-dialog small,.pc-dialog p,.pc-picker,.pc-order { color:var(--color-text-muted); font-size:14px }
-.pc-picker { flex-wrap:wrap; margin:14px 0 20px }
-.pc-picker label { display:flex; gap:12px; align-items:center; white-space:nowrap; max-width:100% }
-.pc-picker select { min-width:0; max-width:58vw; color:inherit; background:var(--color-surface); border:1px solid var(--color-border); padding:10px; font:inherit; border-radius:10px }
+.pc-dialog small,.pc-dialog p,.pc-order { color:var(--color-text-muted); font-size:14px }
+.pc-dialog header { margin-bottom:18px }
+.pc-dialog header button { flex-shrink:0 }
 .pc-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px }
 .pc-track { --ink:var(--color-accent); min-width:0; background:var(--color-surface); border:1px solid var(--color-border); padding:16px; border-radius:18px }
 .pc-track + .pc-track { --ink:#93ceff }
