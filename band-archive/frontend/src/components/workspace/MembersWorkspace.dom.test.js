@@ -116,6 +116,46 @@ test('personal log URL refresh replaces the selected ID source and preserves pag
   } finally { globalThis.fetch = previousFetch; }
 });
 
+test('comparison reads only the current band songs on demand, handles pagination and removes the embed on close', async t => {
+  await load();
+  const dialogs = dom.window.HTMLDialogElement.prototype;
+  dialogs.showModal = function () { this.open = true; };
+  dialogs.close = function () { this.open = false; };
+  t.after(() => { delete dialogs.showModal; delete dialogs.close; });
+  const requests = [];
+  const api = { requestJson: async path => {
+    requests.push(path);
+    if (path.endsWith('/processing')) return {};
+    if (path.includes('offset=20')) return { songs: [{ id: 5, title: 'Original', link: 'https://youtu.be/M7lc1UVf-VE?si=unused' }] };
+    return { songs: [{ id: 1, title: 'Unsafe', link: 'https://youtube.com.example/watch?v=M7lc1UVf-VE' }],
+      pagination: { has_more: true, next_offset: 20 } };
+  } };
+  const log = { id: 17, title: 'Take', file_type: 'audio', playback: { audio_url: 'https://media.invalid/take.m4a' } };
+  window.YT = { Player: class { destroy() {} } };
+  t.after(() => { delete window.YT; });
+  const view = render(h(auth.AuthContext.Provider, { value: authValue },
+    h(context.WorkspaceContext.Provider, { value: { band, api, workspaceKey: 'alpha' } },
+      h(playback.PersonalLogPlayback, { log, workspaceKey: 'alpha:1' }))));
+  assert.equal(requests.length, 1);
+  fireEvent.click(view.getByRole('button', { name: '원곡과 비교' }));
+  await view.findByRole('option', { name: /Unsafe/ });
+  assert.match(requests[1], /bands\/41\/songs\?/);
+  const select = view.getByRole('combobox', { name: '밴드 곡' });
+  fireEvent.change(select, { target: { value: '1' } });
+  assert.match(view.getByRole('status').textContent, /링크가 없습니다/);
+  assert.equal(view.container.querySelector('iframe'), null);
+  fireEvent.click(view.getByRole('button', { name: '곡 더 보기' }));
+  await view.findByRole('option', { name: /Original/ });
+  fireEvent.change(select, { target: { value: '5' } });
+  const frame = await view.findByTitle('YouTube 원곡');
+  assert.match(frame.src, /^https:\/\/www\.youtube-nocookie\.com\/embed\/M7lc1UVf-VE\?/);
+  assert.ok(!frame.src.includes('unused'));
+  assert.equal(view.container.querySelectorAll('audio').length, 1);
+  fireEvent.click(view.getByRole('button', { name: '닫기' }));
+  assert.equal(frame.isConnected, false);
+  assert.ok(view.getByRole('button', { name: 'A-B 구간 반복' }));
+});
+
 test('completed personal video processing refreshes the parent playback page once without treating status as a source', async () => {
   await load(); let refreshes = 0; const requests = [];
   const api = { requestJson: async (path) => { requests.push(path); return { processing: { status: 'completed', audio_url: 'https://media.invalid/status-is-not-playback.m4a' } }; } };

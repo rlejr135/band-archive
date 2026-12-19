@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { bandWorkspacePaths } from '../../../services/bandWorkspaceApi.js';
 import { workspaceMediaFile } from '../../../services/playbackMedia.js';
 import MediaPlayer from '../../common/MediaPlayer.jsx';
+import { PracticeComparison } from './PracticeComparison.jsx';
 import { BandDeleteAction } from '../BandDeleteAction.jsx';
 import { useWorkspace } from '../WorkspaceContext.jsx';
 import { requestOptions } from '../workspaceReadSupport.js';
@@ -33,7 +34,12 @@ const PersonalLogPlaybackContent = ({ log, band, api, workspaceKey, onRefresh, o
     return () => { live = false; controller.abort(); };
   }, [api, band.id, log.id, workspaceKey]);
   const refreshExpiredUrl = () => { if (!staleAttempt.current) { staleAttempt.current = true; onRefresh(); } };
-  return <article className="workspace-media"><div className="detail-heading"><h3>{log.title || '개인 연습 기록'}</h3><BandDeleteAction band={band} workspaceKey={`${workspaceKey}:log:${log.id}`} canDelete={log.can_delete} label="개인 연습 기록" path={bandWorkspacePaths.personalLog(band.id, log.id)} asynchronous resourceType="personal_log" onDeleted={onDeleted} /></div><MediaPlayer file={workspaceMediaFile(log, processing)} playbackIdentity={`${workspaceKey}:band:${band.id}:personal-log:${log.id}`} showTitle={false} onPlaybackError={refreshExpiredUrl} onRefresh={onRefresh} />
+  const [comparing, setComparing] = useState(false);
+  const file = workspaceMediaFile(log, processing);
+  return <article className="workspace-media"><div className="detail-heading"><h3>{log.title || '개인 연습 기록'}</h3><BandDeleteAction band={band} workspaceKey={`${workspaceKey}:log:${log.id}`} canDelete={log.can_delete} label="개인 연습 기록" path={bandWorkspacePaths.personalLog(band.id, log.id)} asynchronous resourceType="personal_log" onDeleted={onDeleted} /></div>
+    {(file.url || file.audio_url) && <button className="ui-action-btn" type="button" onClick={() => setComparing(true)}>원곡과 비교</button>}
+    {comparing ? <PracticeComparison file={file} onClose={() => setComparing(false)} onRefresh={onRefresh} />
+      : <MediaPlayer file={file} playbackIdentity={`${workspaceKey}:band:${band.id}:personal-log:${log.id}`} showTitle={false} onPlaybackError={refreshExpiredUrl} onRefresh={onRefresh} />}
     {processing?.status && <p className="workspace-muted">처리 상태: {processing.status === 'failed' ? '처리에 실패했습니다.' : processing.status}</p>}{processingError && <p className="workspace-muted">처리 상태를 확인하지 못했습니다.</p>}
   </article>;
 };
