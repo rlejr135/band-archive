@@ -1,12 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { safeExternalHttpUrl } from '../../../services/safeExternalUrl.js';
 import { youtubeVideoId } from '../../../services/youtubeVideoId.js';
-import { useCollection } from '../useCollection.js';
 import { YouTubePlayer } from './YouTubePlayer.jsx';
 import { comparisonPlayback } from './comparisonPlayback.js';
 import './PracticeComparison.css';
 
-const names = ['원곡', '연습곡'];
+const names = ['원곡', '합주 미디어'];
 const time = seconds => {
   const tenths = Math.round(seconds * 10);
   return Math.floor(tenths/600) + ':' + (tenths%600/10).toFixed(1).padStart(4,'0');
@@ -16,7 +15,7 @@ function Track({ index, duration, range, edit, position, children }) {
   const [a,b] = range;
   const name = names[index];
   return <section className={position != null ? 'pc-track pc-active' : 'pc-track'}>
-    <div className="pc-title"><b>0{index+1}</b> {name} <small>{index ? '개인 연습 기록' : 'YouTube'}</small>
+    <div className="pc-title"><b>0{index+1}</b> {name} {index === 0 && <small>YouTube</small>}
       <strong>{position != null ? time(position) : duration ? (b-a).toFixed(1)+'초' : ''}</strong>
     </div>
     {children}
@@ -106,7 +105,7 @@ function Players({ videoId, file, retry, onRefresh }) {
             onLoadedMetadata={e => duration(1,e.currentTarget.duration)}
             onPlay={() => { if (playback.current) playback.current.manualPlay(1); else youtube?.pauseVideo(); }}
             onPause={() => playback.current?.paused(1)} onEnded={() => playback.current?.ended(1)}
-            onError={() => fail('연습 기록을 재생하지 못했습니다. 다시 시도해 주세요.')} />
+            onError={() => fail('합주 미디어를 재생하지 못했습니다. 다시 시도해 주세요.')} />
         </div>
       </Track>
     </div>
@@ -129,33 +128,21 @@ function Players({ videoId, file, retry, onRefresh }) {
   </>;
 }
 
-export function PracticeComparison({ file, onClose, onRefresh }) {
+export function PracticeComparison({ song, file, onClose, onRefresh }) {
   const dialog = useRef(null);
-  const songs = useCollection('songs');
-  const [selected, select] = useState('');
   const [attempt,retry] = useState(0);
-  const song = songs.entries.find(s => String(s.id) === selected);
-  const videoId = youtubeVideoId(safeExternalHttpUrl(typeof song?.link === 'string' ? song.link.trim() : null));
+  const videoId = youtubeVideoId(safeExternalHttpUrl(typeof song.link === 'string' ? song.link.trim() : null));
   useLayoutEffect(() => {
     const element = dialog.current;
     element.showModal();
     return () => element.close();
   }, []);
-  return <dialog className="pc-dialog" aria-label="원곡과 비교" ref={dialog} onCancel={onClose}>
-    <header><div><small>개인 연습 기록 / {file.name}</small><h2>원곡과 비교</h2></div>
+  return <dialog className="pc-dialog" aria-label="원곡과 비교" ref={dialog} onCancel={event => { event.stopPropagation(); onClose(); }}>
+    <header><div><small>{song.title} / {file.name}</small><h2>원곡과 비교</h2></div>
       <button className="ui-action-btn" onClick={onClose}>닫기</button></header>
-    <div className="pc-picker">
-      <label>밴드 곡<select value={selected} onChange={e => select(e.target.value)}>
-        <option value="">곡을 선택하세요</option>
-        {songs.entries.map(s => <option key={s.id} value={s.id}>{s.title} · {s.artist}</option>)}
-      </select></label>
-      {songs.loading ? '불러오는 중…' : songs.error ? <button className="ui-action-btn" onClick={songs.refresh}>곡 다시 불러오기</button>
-        : songs.pagination?.has_more && <button className="ui-action-btn" onClick={songs.loadMore}>곡 더 보기</button>}
-    </div>
-    {videoId && (file.url || file.audio_url) ? <Players key={JSON.stringify([selected, videoId, file.url, file.audio_url, attempt])} file={file} videoId={videoId}
+    {videoId && (file.url || file.audio_url) ? <Players key={JSON.stringify([videoId, file.url, file.audio_url, attempt])} file={file} videoId={videoId}
       retry={() => retry(n => n+1)} onRefresh={onRefresh} /> :
-      <p role="status">{videoId ? '연습 기록을 불러오지 못했습니다. 닫고 재생 정보를 새로고침해 주세요.' :
-        song ? '사용 가능한 YouTube 링크가 없습니다. 곡 정보에서 원곡 링크를 확인해 주세요.' :
-        !songs.loading && !songs.entries.length ? '표시할 수 있는 곡이 없습니다.' : '밴드 곡을 선택하면 등록된 YouTube 원곡을 불러옵니다.'}</p>}
+      <p role="status">{videoId ? '합주 미디어를 불러오지 못했습니다. 닫고 재생 정보를 새로고침해 주세요.' :
+        '사용 가능한 YouTube 링크가 없습니다. 곡 수정 화면에서 원곡 링크를 등록해 주세요.'}</p>}
   </dialog>;
 }
