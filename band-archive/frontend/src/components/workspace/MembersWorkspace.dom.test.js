@@ -143,7 +143,7 @@ test('only song detail compares playable media with its own original, including 
       h(component, { item: { id: 5, title: 'Original', link, songs: [] } })));
   const view = render(app(SongDetail, 'https://youtube.com.example/watch?v=M7lc1UVf-VE'));
   await view.findByText('Take');
-  assert.ok(view.getByRole('heading', { name: '합주 미디어' }));
+  assert.ok(view.getByRole('heading', { name: '재생 미디어' }));
   const compare = { name: '원곡과 비교' };
   const dialog = () => within(view.getByRole('dialog', compare));
   assert.equal(view.container.querySelector('iframe'), null);

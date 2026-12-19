@@ -664,7 +664,8 @@ test('song edit and confirmed delete issue exact scoped requests and refetch the
     await userEvent.type(view.getByLabelText('제목'), ' 업데이트'); await userEvent.type(view.getByLabelText('아티스트'), ' 업데이트'); await userEvent.click(view.getByRole('button', { name: '저장' })); await view.findByText('수정된 곡');
     assert.equal(writes[0].url, 'http://localhost:5000/api/v2/bands/60/songs/61'); assert.deepEqual(writes[0].body, { title: '원래 곡 업데이트', artist: '원래 아티스트 업데이트', status: 'Practice', chords: '', link: '', memo: '', genre: '', visibility: 'MEMBERS' });
     assert.equal('band_id' in writes[0].body, false); assert.equal('created_by_membership_id' in writes[0].body, false);
-    await userEvent.click(view.getByText('수정된 곡')); await userEvent.click(view.getByRole('button', { name: '삭제' })); await waitFor(() => assert.equal(writes.filter((write) => write.method === 'DELETE').length, 1)); await view.findByText('표시할 곡이 없습니다.'); assert.equal(writes.at(-1).url.endsWith('/api/v2/bands/60/songs/61'), true); view.unmount();
+    await userEvent.click(view.getByText('수정된 곡')); await userEvent.click(view.getByRole('button', { name: '곡 더보기' }));
+    await userEvent.click(view.getByRole('button', { name: '삭제' })); await waitFor(() => assert.equal(writes.filter((write) => write.method === 'DELETE').length, 1)); await view.findByText('표시할 곡이 없습니다.'); assert.equal(writes.at(-1).url.endsWith('/api/v2/bands/60/songs/61'), true); view.unmount();
   } finally { window.confirm = previousConfirm; globalThis.fetch = previousFetch; }
 });
 
@@ -680,7 +681,8 @@ test('rejected PATCH remains retryable while delete permission denial disables t
   const member = { user: { id: 'editor' }, getAccessToken: async () => 'editor', refreshSession: async () => 'editor', signOut: async () => {} }; const previousConfirm = window.confirm; window.confirm = () => true;
   try {
     const view = render(createElement(App, { entry: '/bands/reject-edit/songs', authValue: member, bandValue: { activeBands: [] }, songs: true })); await view.findByText('실패 곡'); await userEvent.click(view.getByText('실패 곡')); await userEvent.click(view.getByRole('button', { name: '수정' })); await userEvent.click(view.getByRole('button', { name: '저장' })); await view.findByRole('alert'); assert.equal(view.getByRole('button', { name: '저장' }).disabled, false); assert.equal(view.getByLabelText('제목').value, '실패 곡');
-    await userEvent.click(view.getByRole('button', { name: '취소' })); await userEvent.click(view.getByRole('button', { name: '삭제' })); await view.findByText('삭제 권한이 없습니다. 밴드 권한을 새로 확인해 주세요.'); assert.equal(view.getByRole('button', { name: '권한 확인 필요' }).disabled, true); await userEvent.click(view.getByRole('button', { name: '수정' })); await view.findByRole('button', { name: '저장' }); view.unmount();
+    await userEvent.click(view.getByRole('button', { name: '취소' })); await userEvent.click(view.getByRole('button', { name: '곡 더보기' }));
+    await userEvent.click(view.getByRole('button', { name: '삭제' })); await view.findByText('삭제 권한이 없습니다. 밴드 권한을 새로 확인해 주세요.'); assert.equal(view.getByRole('button', { name: '권한 확인 필요' }).disabled, true); await userEvent.click(view.getByRole('button', { name: '수정' })); await view.findByRole('button', { name: '저장' }); view.unmount();
   } finally { window.confirm = previousConfirm; globalThis.fetch = previousFetch; }
 });
 
@@ -757,6 +759,7 @@ test('member media engagement uses v2 account payloads, refetches score order, a
     const view = render(createElement(App, { entry: '/bands/engagement/songs', authValue: member, bandValue: { activeBands: [] }, songs: true }));
     await view.findByText('참여 곡'); await userEvent.click(view.getByText('참여 곡')); await view.findByRole('button', { name: '추천' }); assert.equal(view.getByRole('button', { name: '아쉬워요' }).getAttribute('aria-pressed'), 'true');
     fireEvent.click(view.getByRole('button', { name: '추천' })); fireEvent.click(view.getByRole('button', { name: '추천' })); await waitFor(() => assert.equal(votePuts, 1)); assert.deepEqual(writes[0], { kind: 'vote', body: { value: 1 } }); await act(async () => { delayedVote.resolve(response({ media: { id: 102, vote_score: 1, viewer_vote: 1 }, viewer_vote: 1 })); }); await waitFor(() => assert.ok(mediaReads >= 2)); assert.equal(view.getByRole('button', { name: '추천' }).getAttribute('aria-pressed'), 'true');
+    await userEvent.click(view.getByRole('button', { name: '댓글' }));
     await userEvent.click(view.getByRole('button', { name: '답글' })); await userEvent.type(view.getByLabelText('댓글 내용'), '답글'); await waitFor(() => assert.equal(view.getByRole('button', { name: '댓글 등록' }).disabled, false)); await userEvent.click(view.getByRole('button', { name: '댓글 등록' })); await waitFor(() => assert.deepEqual(writes.find((item) => item.kind === 'create'), { kind: 'create', body: { content: '답글', parent_id: 110 } }));
     await userEvent.click(view.getByRole('button', { name: '수정' })); await userEvent.type(view.getByLabelText('댓글 수정'), ' 수정'); await userEvent.click(view.getByRole('button', { name: '저장' })); await waitFor(() => assert.deepEqual(writes.find((item) => item.kind === 'edit'), { kind: 'edit', body: { content: '첫 댓글 수정' } }));
     await userEvent.click(view.getByRole('button', { name: '댓글 더 불러오기' })); await waitFor(() => assert.equal(view.container.querySelectorAll('[data-comment-id="111"]').length, 1)); assert.equal(view.container.querySelectorAll('[data-comment-id="112"],[data-comment-id="113"],[data-comment-id="114"]').length, 3); await userEvent.click(view.getByRole('button', { name: '삭제' })); await waitFor(() => assert.equal(writes.some((item) => item.kind === 'delete'), true)); view.unmount();
@@ -782,11 +785,11 @@ test('stale comment reads and writes cannot repaint a newly selected band throug
   const member = { user: { id: 'member' }, getAccessToken: async () => 'token', refreshSession: async () => 'token', signOut: async () => {} };
   try {
     const view = render(createElement(App, { entry: '/bands/old-comments/songs', authValue: member, bandValue: { activeBands: [{ id: 100, slug: 'old-comments', name: '이전 댓글 밴드' }, { id: 200, slug: 'new-comments', name: '새 댓글 밴드' }] }, songs: true }));
-    await view.findByText('이전 댓글 곡'); await userEvent.click(view.getByText('이전 댓글 곡')); await view.findByText('이전 댓글');
+    await view.findByText('이전 댓글 곡'); await userEvent.click(view.getByText('이전 댓글 곡')); await userEvent.click(await view.findByRole('button', { name: '댓글' })); await view.findByText('이전 댓글');
     await userEvent.type(view.getByLabelText('댓글 내용'), '이전 초안'); await userEvent.click(view.getByRole('button', { name: '댓글 등록' })); await waitFor(() => assert.equal(oldPosts, 1));
     await userEvent.click(view.getByRole('button', { name: '댓글 더 불러오기' })); await waitFor(() => assert.equal(oldCommentReads, 2));
     fireEvent.change(view.getByLabelText('빠른 밴드 전환'), { target: { value: '200' } }); await view.findByRole('button', { name: /새 댓글 밴드/ }); await userEvent.click(view.getByRole('link', { name: '곡' }));
-    await view.findByText('새 댓글 곡'); await userEvent.click(view.getByText('새 댓글 곡')); await view.findByText('새 댓글');
+    await view.findByText('새 댓글 곡'); await userEvent.click(view.getByText('새 댓글 곡')); await userEvent.click(await view.findByRole('button', { name: '댓글' })); await view.findByText('새 댓글');
     assert.equal(view.getByLabelText('댓글 내용').value, ''); assert.equal(view.queryByRole('button', { name: '댓글 더 불러오기' }), null); assert.equal(view.queryByRole('alert'), null);
     await act(async () => { oldMore.resolve(response({ comments: [{ ...oldComment, id: 1004, content: '늦은 이전 댓글' }], pagination: { has_more: true, next_offset: 40 } })); oldPost.resolve(response({}, 403)); });
     await waitFor(() => assert.equal(newCommentReads, 1));
@@ -808,7 +811,7 @@ test('visitor sees media scores and comments but cannot issue engagement writes'
   };
   try {
     const visitor = { user: null, getAccessToken: async () => null, refreshSession: async () => null, signOut: async () => {} }; const view = render(createElement(App, { entry: '/bands/visitor-engagement/songs', authValue: visitor, bandValue: { activeBands: [] }, songs: true }));
-    await view.findByText('공개 곡'); await userEvent.click(view.getByText('공개 곡')); await view.findByText('점수 3'); await view.findByText('공개 댓글'); assert.equal(view.queryByRole('button', { name: '추천' }), null); assert.equal(view.queryByRole('button', { name: '댓글 등록' }), null); assert.ok(view.getAllByText(/로그인 후 밴드에 가입/).length >= 1); assert.equal(calls.some((call) => call.method !== 'GET'), false); view.unmount();
+    await view.findByText('공개 곡'); await userEvent.click(view.getByText('공개 곡')); await view.findByText('점수 3'); await userEvent.click(await view.findByRole('button', { name: '댓글' })); await view.findByText('공개 댓글'); assert.equal(view.queryByRole('button', { name: '추천' }), null); assert.equal(view.queryByRole('button', { name: '댓글 등록' }), null); assert.ok(view.getAllByText(/로그인 후 밴드에 가입/).length >= 1); assert.equal(calls.some((call) => call.method !== 'GET'), false); view.unmount();
   } finally { globalThis.fetch = previousFetch; }
 });
 
