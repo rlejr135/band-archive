@@ -1,11 +1,11 @@
 import { isActiveBandMembership } from '../../../services/bandMembership.js';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { bandWorkspacePaths } from '../../../services/bandWorkspaceApi.js';
 import { ErrorState } from '../WorkspaceFeedback.jsx';
 import { useWorkspace } from '../WorkspaceContext.jsx';
 import { useCollection } from '../useCollection.js';
-import { seoulToday } from '../availabilityState.js';
+import { seoulToday, validDay } from '../availabilityState.js';
 import { WriteGuidance } from '../WorkspaceWriteGuidance.jsx';
 import { useQueryDetail } from '../useQueryDetail.js';
 import { SongDetail } from './SongDetail.jsx';
@@ -15,9 +15,58 @@ import './SongWorkspace.css';
 const extractDetail = (response) => response?.song;
 const mobileQuery = '(max-width: 760px)';
 
-const rehearsalCount = (song, today) => (song.rehearsals || []).filter(({ date, rehearsal_type }) =>
-  date && date <= today && (rehearsal_type === 'REGULAR' || rehearsal_type === 'EXTRA')
-).length;
+const dateLabel = new Intl.DateTimeFormat('ko-KR', {
+  year: 'numeric', month: 'long', day: 'numeric', weekday: 'long', timeZone: 'Asia/Seoul',
+});
+
+const RehearsalDates = ({ song, today, popover, setPopover }) => {
+  const root = useRef(null);
+  const trigger = useRef(null);
+  const id = useId();
+  const dates = (song.rehearsals || []).filter(({ date, rehearsal_type }) =>
+    date <= today && validDay(date) && (rehearsal_type === 'REGULAR' || rehearsal_type === 'EXTRA')
+  ).map(({ date }) => date);
+  const open = popover?.songId === song.id;
+  useEffect(() => {
+    if (!open) return;
+    const outside = event => { if (!root.current.contains(event.target)) setPopover(null); };
+    const escape = event => {
+      if (event.key !== 'Escape') return;
+      if (root.current.contains(document.activeElement)) trigger.current.focus();
+      setPopover(null);
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [open, setPopover]);
+  const show = pinned => {
+    const { top, bottom } = trigger.current.getBoundingClientRect();
+    const below = window.innerHeight - bottom;
+    const above = below < 260 && top > below;
+    setPopover({ songId: song.id, pinned, above, space: Math.max(80, (above ? top : below) - 12) });
+  };
+  return <div ref={root} className="song-history"
+    onPointerEnter={event => { if (event.pointerType !== 'touch' && !popover?.pinned) show(false); }}
+    onPointerLeave={() => { if (open && !popover.pinned && !root.current.contains(document.activeElement)) setPopover(null); }}
+    onBlur={event => { if (open && !event.currentTarget.contains(event.relatedTarget)) setPopover(null); }}>
+    <button type="button" ref={trigger} className="ui-action-btn song-count"
+      aria-expanded={open} aria-controls={open ? id : undefined} aria-describedby={open ? id : undefined}
+      onFocus={() => { if (!open) show(false); }}
+      onClick={() => { if (open && popover.pinned) setPopover(null); else show(true); }}>
+      합주 {dates.length}회
+    </button>
+    {open && <div id={id} className="song-dates" role="region" aria-label={`${song.title} 합주 날짜`} tabIndex={0}
+      style={{ [popover.above ? 'bottom' : 'top']: '100%', maxHeight: Math.min(248, popover.space) }}>
+      <strong>합주 날짜</strong>
+      {dates.length ? dates.sort().reverse().map((date, index) =>
+        <time key={index} dateTime={date}>{dateLabel.format(new Date(date))}</time>
+      ) : <p>표시할 합주 기록이 없습니다.</p>}
+    </div>}
+  </div>;
+};
 
 const SongDialog = ({ editing, onClose, children }) => {
   const ref = useRef(null);
@@ -59,6 +108,7 @@ const SongContentWorkspace = () => {
   } = useCollection('songs');
   const [searchParams, setSearchParams] = useSearchParams();
   const [selected, setSelected] = useState(null);
+  const [popover, setPopover] = useState(null);
   const [formMode, setFormMode] = useState(null);
   const [mobile, setMobile] = useState(() => Boolean(window.matchMedia?.(mobileQuery).matches));
   useEffect(() => {
@@ -137,14 +187,14 @@ const SongContentWorkspace = () => {
       </div>
       : <div className="workspace-grid">
         <div className="workspace-list">
-          <ul>{entries.map(entry => <li key={entry.id}>
+          <ul>{entries.map(entry => <li key={entry.id} className="song-card">
             <button className={`workspace-row song-list-row${activeItem?.id === entry.id ? ' selected' : ''}`}
               aria-haspopup={mobile ? 'dialog' : undefined} onClick={() => selectEntry(entry)}>
               <strong>{entry.title}</strong>
-              <small className="song-count">합주 {rehearsalCount(entry, today)}회</small>
               <span>{entry.artist}</span>
               <small>{entry.effective_visibility === 'MEMBERS' ? '멤버 전용' : '공개'}{entry.status && ` · ${entry.status}`}</small>
             </button>
+            <RehearsalDates song={entry} today={today} popover={popover} setPopover={setPopover} />
           </li>)}</ul>
           {pagination?.has_more && <button className="secondary-btn" disabled={loading} onClick={loadMore}>{loading ? '불러오는 중…' : '더 불러오기'}</button>}
         </div>
