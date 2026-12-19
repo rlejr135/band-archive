@@ -66,6 +66,35 @@ test('context-free player retains practice state across rapid mode changes and s
   } finally { globalThis.fetch = previousFetch; }
 });
 
+test('setting A again before the old B clears B and stops looping until a new end is set', async () => {
+  await load();
+  const view = render(player());
+  const video = view.container.querySelector('video');
+  ready(video, { time: 10 });
+  const start = '현재 위치를 A 시작으로 설정';
+  const end = '현재 위치를 B 끝으로 설정';
+  const repeat = 'A-B 구간 반복';
+  const button = name => view.getByRole('button', { name });
+  const unsetEnd = button(end).textContent;
+  click(view, start);
+  video.currentTime = 20; fireEvent.timeUpdate(video); click(view, end);
+  assert.notEqual(button(end).textContent, unsetEnd);
+  click(view, repeat);
+  assert.equal(button(repeat).getAttribute('aria-pressed'), 'true');
+
+  video.currentTime = 15; fireEvent.timeUpdate(video); click(view, start);
+  assert.equal(button(end).textContent, unsetEnd);
+  assert.equal(button(repeat).getAttribute('aria-pressed'), 'false');
+  assert.equal(button(repeat).disabled, true);
+  video.currentTime = 25; fireEvent.timeUpdate(video);
+  assert.equal(video.currentTime, 25);
+  click(view, end);
+  assert.equal(button(repeat).disabled, false);
+  click(view, repeat);
+  video.currentTime = 26; fireEvent.timeUpdate(video);
+  assert.equal(video.currentTime, 15);
+});
+
 test('same media id resets playback for another account, band or selected detail identity', async () => {
   await load();
   for (const identity of ['account-b:band-a:song-1:media-7', 'account-a:band-b:song-1:media-7', 'account-a:band-a:rehearsal-1:media-7']) {

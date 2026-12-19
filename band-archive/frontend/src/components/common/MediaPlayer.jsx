@@ -182,11 +182,12 @@ const MediaPlayerInstance = ({ file, playbackIdentity, onPlaybackController, onP
   };
   const setMarker = (marker) => {
     if (!Number.isFinite(durationRef.current)) { setPracticeStatus('재생 길이를 확인한 뒤 A–B 구간을 설정하세요.'); return; }
-    const nextMarkers = { ...markersRef.current, [marker]: clampPracticeTime(mediaRef.current?.currentTime, durationRef.current) };
+    const time = clampPracticeTime(mediaRef.current?.currentTime, durationRef.current);
+    const nextMarkers = marker === 'start' ? { start: time, end: null } : { ...markersRef.current, end: time };
     const validation = validatePracticeLoop({ ...nextMarkers, duration: durationRef.current });
     markersRef.current = nextMarkers; setMarkers(nextMarkers);
     if (loopRef.current && !validation.valid) { loopRef.current = false; setLoopEnabled(false); }
-    setPracticeStatus(validation.valid ? `${marker === 'start' ? 'A 시작' : 'B 끝'}을 ${formatPracticeTime(nextMarkers[marker])}에 설정했습니다.` : validation.reason);
+    setPracticeStatus(marker === 'start' ? '끝 위치에서 B를 눌러 주세요.' : validation.valid ? '반복을 누르면 설정한 구간이 반복됩니다.' : validation.reason);
   };
   const toggleLoop = () => {
     const validation = validatePracticeLoop({ ...markersRef.current, duration: durationRef.current });
@@ -214,8 +215,26 @@ const MediaPlayerInstance = ({ file, playbackIdentity, onPlaybackController, onP
     <div className="practice-actions">
       <button type="button" onClick={() => seekBy(-5)} disabled={!Number.isFinite(duration)} aria-label="5초 뒤로 이동">−5초</button><button type="button" onClick={() => seekBy(5)} disabled={!Number.isFinite(duration)} aria-label="5초 앞으로 이동">+5초</button>
       <label className="practice-rate-label">속도 <select value={playbackRate} onChange={(event) => changeRate(event.target.value)} aria-label="재생 속도">{PRACTICE_PLAYBACK_RATES.map((rate) => <option key={rate} value={rate}>{rate}배</option>)}</select></label>
-      <button type="button" onClick={() => setMarker('start')} disabled={!Number.isFinite(duration)} aria-label="현재 위치를 A 시작으로 설정">A {markers.start === null ? '시작' : formatPracticeTime(markers.start)}</button><button type="button" onClick={() => setMarker('end')} disabled={!Number.isFinite(duration)} aria-label="현재 위치를 B 끝으로 설정">B {markers.end === null ? '끝' : formatPracticeTime(markers.end)}</button>
-      <button type="button" onClick={toggleLoop} disabled={!loopValidation.valid} aria-pressed={loopEnabled} aria-label="A-B 구간 반복">{loopEnabled ? '반복 켬' : '반복'}</button><button type="button" onClick={clearPracticeLoop} disabled={markers.start === null && markers.end === null} aria-label="A-B 구간 지우기">지우기</button>
+    </div>
+    <div className="practice-loop">
+      {['start', 'end'].map(point => (
+        <button key={point} type="button" className="ui-action-btn practice-marker" onClick={() => setMarker(point)}
+          disabled={!Number.isFinite(duration)} aria-label={point === 'start' ? '현재 위치를 A 시작으로 설정' : '현재 위치를 B 끝으로 설정'}>
+          <span>{point === 'start' ? 'A' : 'B'}</span>
+          <strong>{markers[point] === null ? '–:––' : formatPracticeTime(markers[point])}</strong>
+        </button>
+      ))}
+      <button type="button" className="ui-action-btn practice-repeat" onClick={toggleLoop} disabled={!loopValidation.valid} aria-pressed={loopEnabled} aria-label="A-B 구간 반복">
+        <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M17 2l4 4-4 4M21 6H8a5 5 0 0 0-5 5v1m4 10-4-4 4-4M3 18h13a5 5 0 0 0 5-5v-1" />
+        </svg>
+        {loopEnabled ? '반복 중' : '반복'}
+      </button>
+      <button type="button" className="ui-action-btn practice-reset" onClick={clearPracticeLoop} disabled={markers.start === null && markers.end === null} aria-label="A-B 구간 지우기" title="구간 지우기">
+        <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 11a9 9 0 1 1 2.7 7M3 4v7h7" />
+        </svg>
+      </button>
     </div>
     <p className="practice-status" role="status">{practiceStatus || (loopValidation.valid ? `A–B ${formatPracticeTime(loopValidation.start)}–${formatPracticeTime(loopValidation.end)} 준비됨` : loopValidation.reason) || (isPlaying ? '재생 중' : '일시정지')}</p>
   </div>;
