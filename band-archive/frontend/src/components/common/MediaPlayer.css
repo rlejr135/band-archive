@@ -241,7 +241,30 @@
   background: var(--surface-color);
   color: var(--text-primary);
 }
-.practice-actions button[aria-pressed="true"] { border-color: var(--primary-color); background: var(--primary-color); color: #000; }
+.practice-loop {
+  display: flex;
+  container-type: inline-size;
+  gap: 4px;
+  margin-top: 10px;
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--color-background);
+  font-variant-numeric: tabular-nums;
+}
+.practice-loop .ui-action-btn { min-height: 44px; padding: 0 10px; border-radius: 10px; white-space: nowrap; }
+.practice-loop .practice-marker { flex: 1; font-size: 15px; }
+.practice-loop .practice-marker span { color: var(--color-accent); }
+.practice-loop .practice-reset, .practice-loop .practice-marker { background: transparent; border-color: transparent; }
+.practice-loop .practice-marker + .practice-marker { border-left-color: var(--color-border); border-radius: 0; }
+.practice-loop .practice-reset { flex: 0 0 44px; color: var(--color-text-muted); }
+.practice-loop .practice-repeat { min-width: 92px; }
+.practice-loop .practice-repeat[aria-pressed=true] { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
+.practice-loop .practice-repeat[aria-pressed=true]:hover { background: var(--color-accent-hover); }
+@container (max-width: 380px) {
+  .practice-loop .ui-action-btn { padding: 0 3px; gap: 4px; font-size: 13px; }
+  .practice-loop .practice-repeat { min-width: 76px; }
+  .practice-loop .practice-marker { flex-direction: column; min-height: 52px; }
+}
 .practice-actions button:disabled { opacity: .55; cursor: not-allowed; }
 .practice-rate-label { display: flex; align-items: center; gap: 4px; font-size: .85rem; color: var(--text-secondary); }
 .practice-status { min-height: 1.2em; margin: 8px 0 0; color: var(--text-secondary); font-size: .82rem; }
