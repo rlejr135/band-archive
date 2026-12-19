@@ -66,6 +66,32 @@ test('context-free player retains practice state across rapid mode changes and s
   } finally { globalThis.fetch = previousFetch; }
 });
 
+test('song controls set, repeat and reset A–B inline in video and audio mode', async () => {
+  await load();
+  const view = render(player(file(), 'song', { songDetail: true, showTitle: false }));
+  const video = view.container.querySelector('video');
+  ready(video, { time: 12 });
+  const row = view.container.querySelector('.practice-actions');
+  assert.equal(row.querySelectorAll('button').length, 2);
+  assert.ok(row.querySelector('select'));
+  assert.equal(row.nextElementSibling.querySelectorAll('button').length, 4);
+  click(view, '현재 위치를 A 시작으로 설정');
+  click(view, '5초 앞으로 이동');
+  click(view, '현재 위치를 B 끝으로 설정');
+  click(view, 'A-B 구간 반복');
+  assert.equal(view.queryByRole('dialog') === null, true);
+  video.currentTime = 18;
+  fireEvent.timeUpdate(video);
+  assert.equal(video.currentTime, 12);
+  click(view, '음원만 듣기');
+  const audio = view.container.querySelector('audio');
+  await act(async () => ready(audio));
+  assert.equal(audio.currentTime, 12);
+  assert.equal(view.getByRole('button', { name: 'A-B 구간 반복' }).getAttribute('aria-pressed'), 'true');
+  click(view, 'A-B 구간 지우기');
+  assert.equal(view.getByRole('button', { name: 'A-B 구간 반복' }).disabled, true);
+});
+
 test('setting A again before the old B clears B and stops looping until a new end is set', async () => {
   await load();
   const view = render(player());
