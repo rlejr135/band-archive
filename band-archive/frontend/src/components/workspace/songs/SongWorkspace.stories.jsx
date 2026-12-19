@@ -47,3 +47,7 @@ const selectSong = async ({ canvas }) => userEvent.click(await canvas.findByRole
 export const Desktop = { play: selectSong };
 export const Mobile = { globals: { viewport: { value: 'iphone12', isRotated: false } } };
 export const MobileDetail = { ...Mobile, play: selectSong };
+export const MobileDates = {
+  ...Mobile,
+  play: async ({ canvas }) => userEvent.click(await canvas.findByRole('button', { name: '합주 2회' })),
+};

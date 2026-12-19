@@ -1,24 +1,48 @@
 .song-workspace .workspace-page-heading button { flex-shrink: 0; }
-.workspace-row.song-list-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  column-gap: 10px;
-  min-height: 44px;
-  overflow-wrap: anywhere;
-}
-.song-list-row span, .song-list-row small { grid-column: 1 / -1; }
-.song-list-row .song-count {
-  grid-column: 2;
-  margin: 0;
-  padding: 4px 9px;
+.song-card { position: relative; }
+.workspace-row.song-list-row { min-height: 44px; overflow-wrap: anywhere; }
+.song-history { position: absolute; top: 8px; right: 12px; }
+.song-history .ui-action-btn.song-count {
+  padding: 4px 10px;
+  border-color: transparent;
   border-radius: var(--radius-full);
   color: var(--primary-color);
   background: color-mix(in srgb, var(--primary-color) 11%, transparent);
+  font-size: .8125rem;
   font-weight: 700;
   white-space: nowrap;
 }
-.song-list-row strong { font-size: 1.0625rem; line-height: 1.4; overflow-wrap: anywhere; }
+.song-history .song-count[aria-expanded="true"] { border-color: var(--primary-color); }
+.song-history .song-count::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+.song-history .song-count[aria-expanded="true"]::after { transform: translateY(1px) rotate(225deg); }
+.song-dates {
+  position: absolute;
+  right: 0;
+  z-index: 10;
+  width: min(212px, 100vw - 64px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 16px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-lg);
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+}
+.song-dates strong { color: var(--primary-color); font-size: .8125rem; }
+.song-dates time { display: block; padding: 6px 0; }
+.song-dates time + time { border-top: 1px solid var(--border-color); }
+.song-dates p { margin: 6px 0; color: var(--text-secondary); }
+.song-list-row strong, .song-list-row span { padding-right: 6.25rem; word-break: keep-all; text-wrap: balance; }
+.song-list-row strong { font-size: 1.0625rem; line-height: 1.4; }
 .song-list-row span { font-size: .9375rem; line-height: 1.45; }
 .song-list-row small { font-size: .75rem; line-height: 1.4; }
 
