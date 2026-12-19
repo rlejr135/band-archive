@@ -15,6 +15,7 @@ const FileUploadSession = ({
   parentVisibility,
   onMediaComplete,
   onUpload,
+  compact = false,
   accept = "audio/*,video/*,image/*,.pdf,.mp3,.wav,.ogg,.m4a,.aac,.flac,.mp4,.webm,.mov,.avi,.mkv,.png,.jpg,.jpeg,.gif,.webp",
   multiple = true 
 }) => {
@@ -127,16 +128,32 @@ const FileUploadSession = ({
   }, [handleFiles, inputId, multiple, onUpload, transport]);
 
   const hasActiveUploads = Object.keys(uploadProgress).length > 0;
+  const dropProps = {
+    onDragEnter: handleDragEnter, onDragOver: handleDragOver,
+    onDragLeave: handleDragLeave, onDrop: handleDrop, onClick: chooseFiles,
+  };
+  const fileInput = <input id={inputId} type="file" accept={accept} multiple={multiple}
+    onChange={handleFileInput} className="file-input-hidden" style={{ display: 'none' }} />;
+  const sizeHint = '영상 최대 1GiB · 100MiB 이상은 분할 업로드';
+  const iosHint = 'iOS에서 영상 선택 시 변환에 시간이 걸릴 수 있습니다';
 
   return (
-    <div className="file-upload-container">
-      <div
+    <div className={compact ? 'file-upload-container compact' : 'file-upload-container'}>
+      {compact ? <>
+        <button type="button" className={`primary-btn upload-trigger${isDragging ? ' dragging' : ''}`}
+          aria-label="영상·음원 업로드" title={`파일을 드래그하여 놓거나 클릭하여 선택하세요. ${sizeHint}. ${iosHint}.`}
+          {...dropProps}>
+          <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 15V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
+          </svg>
+          업로드
+        </button>
+        {fileInput}
+        {staged.length > 0 && <p className="upload-hint">{sizeHint}<br />{iosHint}</p>}
+      </> : <div
         className={`drop-zone ${isDragging ? 'dragging' : ''}`}
-        onDragEnter={handleDragEnter}
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-        onClick={chooseFiles}
+        {...dropProps}
         role="button"
         tabIndex="0"
         onKeyDown={(e) => e.key === 'Enter' && chooseFiles()}
@@ -146,23 +163,11 @@ const FileUploadSession = ({
           <p className="upload-text">
             파일을 드래그하여 놓거나 클릭하여 선택하세요
           </p>
-          <p className="upload-hint">
-            영상 최대 1GiB · 100MiB 이상은 분할 업로드
-          </p>
-          <p className="upload-hint-ios">
-            iOS에서 영상 선택 시 변환에 시간이 걸릴 수 있습니다
-          </p>
+          <p className="upload-hint">{sizeHint}</p>
+          <p className="upload-hint-ios">{iosHint}</p>
         </div>
-        <input
-          id={inputId}
-          type="file"
-          accept={accept}
-          multiple={multiple}
-          onChange={handleFileInput}
-          className="file-input-hidden"
-          style={{ display: 'none' }} 
-        />
-      </div>
+        {fileInput}
+      </div>}
 
       {staged.length > 0 && <UploadReview files={staged} band={band} parentVisibility={parentVisibility}
         songs={songs} onAssignSong={assignSong}

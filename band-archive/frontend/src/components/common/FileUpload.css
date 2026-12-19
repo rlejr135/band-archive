@@ -2,6 +2,24 @@
   margin: 20px 0;
   min-width: 0;
 }
+.file-upload-container.compact { display: contents; }
+.file-upload-container.compact .band-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.file-upload-container.compact .band-actions button { flex: 1; padding-inline: 8px; }
+.file-upload-container.compact > :is(.upload-hint, .upload-review, .upload-progress-list) {
+  grid-column: 1 / -1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.file-upload-container .primary-btn.upload-trigger {
+  gap: 7px;
+  padding: 8px 14px;
+  white-space: nowrap;
+}
+.upload-trigger svg { pointer-events: none; }
+.upload-trigger.dragging { outline: 2px dashed var(--primary-color); outline-offset: 3px; }
+@media (max-width: 760px), (pointer: coarse) {
+  .file-upload-container .primary-btn.upload-trigger { min-height: 44px; }
+}
 .upload-review { margin-top: 16px; padding: 18px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
 .upload-review h3 { margin-top: 0; }
 .upload-review-bulk { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }

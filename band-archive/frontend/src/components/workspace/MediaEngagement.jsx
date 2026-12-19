@@ -18,7 +18,14 @@ const CommentNode = ({ comment, member, editing, editValue, onEditValue, onEdit,
   </li>
 );
 
-export const MediaEngagement = ({ band, api, media, workspaceKey, onMediaUpdate, onAuthoritativeRefresh }) => {
+const VoteIcon = ({ down }) => (
+  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
+    <path transform={down ? 'rotate(180 12 12)' : undefined} d="M6 10H2v11h4zm0 0 5-8c2 0 3 1 3 3l-1 4h7a2 2 0 0 1 2 2.5l-2 8A2 2 0 0 1 18 21H6"/>
+  </svg>
+);
+
+export const MediaEngagement = ({ band, api, media, workspaceKey, onMediaUpdate, onAuthoritativeRefresh, songDetail }) => {
+  const [commentsOpen, setCommentsOpen] = useState(false);
   const member = isActiveBandMembership(band.membership);
   const [viewerVote, setViewerVote] = useState(Number.isInteger(media.viewer_vote) ? media.viewer_vote : 0);
   const [voteBusy, setVoteBusy] = useState(false);
@@ -84,9 +91,19 @@ export const MediaEngagement = ({ band, api, media, workspaceKey, onMediaUpdate,
   const afterCommentDelete = () => { setDraft(''); setReplyTo(null); setEditing(null); setEditValue(''); loadComments(); };
   const threads = buildCommentThreads(comments.entries);
   return <section className="media-engagement" aria-label="미디어 반응과 댓글">
-    <div className="media-vote" role="group" aria-label="미디어 평가"><span aria-live="polite">점수 {media.vote_score ?? 0}</span>{member ? <><button type="button" aria-pressed={viewerVote === 1} disabled={voteBusy} onClick={() => vote(1)}>추천</button><button type="button" aria-pressed={viewerVote === -1} disabled={voteBusy} onClick={() => vote(-1)}>아쉬워요</button></> : <span className="workspace-muted">{band.membership ? '활성 멤버만 평가할 수 있습니다.' : '로그인 후 밴드에 가입하면 평가할 수 있습니다.'}</span>}</div>
+    <div className="media-vote" role="group" aria-label="미디어 평가">
+      <span aria-live="polite">점수 {media.vote_score ?? 0}</span>
+      {member ? <>
+        <button type="button" className={songDetail ? 'ui-action-btn' : undefined} aria-pressed={viewerVote === 1} disabled={voteBusy} onClick={() => vote(1)}>{songDetail && <VoteIcon />}추천</button>
+        <button type="button" className={songDetail ? 'ui-action-btn' : undefined} aria-pressed={viewerVote === -1} disabled={voteBusy} onClick={() => vote(-1)}>{songDetail && <VoteIcon down />}아쉬워요</button>
+      </> : <span className="workspace-muted">{band.membership ? '활성 멤버만 평가할 수 있습니다.' : '로그인 후 밴드에 가입하면 평가할 수 있습니다.'}</span>}
+      {songDetail && <button type="button" className="ui-action-btn song-comments-toggle" aria-label="댓글" aria-expanded={commentsOpen} onClick={() => setCommentsOpen(!commentsOpen)}>
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M4 17a10 10 0 1 1 4 4l-6 1z"/></svg>
+        댓글 {!comments.loading && !comments.error && <span>{comments.entries.length}{comments.pagination?.has_more && '+'}</span>}
+      </button>}
+    </div>
     {voteError && <p className="workspace-error" role="alert">{voteError}</p>}
-    <div className="media-comments"><h4>댓글</h4>{comments.loading && comments.entries.length === 0 ? <p className="workspace-muted">댓글을 불러오는 중입니다…</p> : <>{threads.length === 0 ? <p className="workspace-muted">아직 댓글이 없습니다.</p> : <ul className="media-comment-list">{threads.map((comment) => <CommentNode key={comment.id} comment={comment} member={member} editing={editing} editValue={editValue} onEditValue={setEditValue} onEdit={(item) => { setEditing(item.id); setEditValue(item.content || ''); setReplyTo(null); }} band={band} workspaceKey={workspaceKey} onDeleted={afterCommentDelete} onReply={(id) => { setReplyTo(id); setEditing(null); setEditValue(''); }} onSaveEdit={saveEdit} onCancelEdit={() => { setEditing(null); setEditValue(''); }} busy={writeBusy} />)}</ul>}{comments.pagination?.has_more && <button type="button" className="secondary-btn" disabled={comments.loadingMore} onClick={() => loadComments(comments.pagination.next_offset, true)}>{comments.loadingMore ? '댓글을 불러오는 중…' : '댓글 더 불러오기'}</button>}</>}{comments.error && <p className="workspace-error" role="alert">{comments.error}</p>}
+    <div className="media-comments" hidden={songDetail && !commentsOpen}><h4>댓글</h4>{comments.loading && comments.entries.length === 0 ? <p className="workspace-muted">댓글을 불러오는 중입니다…</p> : <>{threads.length === 0 ? <p className="workspace-muted">아직 댓글이 없습니다.</p> : <ul className="media-comment-list">{threads.map((comment) => <CommentNode key={comment.id} comment={comment} member={member} editing={editing} editValue={editValue} onEditValue={setEditValue} onEdit={(item) => { setEditing(item.id); setEditValue(item.content || ''); setReplyTo(null); }} band={band} workspaceKey={workspaceKey} onDeleted={afterCommentDelete} onReply={(id) => { setReplyTo(id); setEditing(null); setEditValue(''); }} onSaveEdit={saveEdit} onCancelEdit={() => { setEditing(null); setEditValue(''); }} busy={writeBusy} />)}</ul>}{comments.pagination?.has_more && <button type="button" className="secondary-btn" disabled={comments.loadingMore} onClick={() => loadComments(comments.pagination.next_offset, true)}>{comments.loadingMore ? '댓글을 불러오는 중…' : '댓글 더 불러오기'}</button>}</>}{comments.error && <p className="workspace-error" role="alert">{comments.error}</p>}
       {member ? <form className="media-comment-form" onSubmit={(event) => { event.preventDefault(); postComment(); }}><label>{replyTo == null ? '댓글 작성' : `댓글 ${replyTo}에 답글 작성`}<textarea aria-label="댓글 내용" value={draft} onChange={(event) => setDraft(event.target.value)} /></label><div><button type="submit" className="primary-btn" disabled={writeBusy || !draft.trim()}>{writeBusy ? '저장 중…' : '댓글 등록'}</button>{replyTo != null && <button type="button" className="secondary-btn" disabled={writeBusy} onClick={() => setReplyTo(null)}>답글 취소</button>}</div></form> : <p className="workspace-muted">{band.membership ? '활성 멤버만 댓글을 작성할 수 있습니다.' : '로그인 후 밴드에 가입하면 댓글을 작성할 수 있습니다.'}</p>}{commentError && <p className="workspace-error" role="alert">{commentError}</p>}</div>
   </section>;
 };

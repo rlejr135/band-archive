@@ -82,7 +82,9 @@ const SongDialog = ({ editing, onClose, children }) => {
     }}>
     {!editing && <header>
       <strong>곡 상세</strong>
-      <button type="button" className="secondary-btn" onClick={onClose}>닫기</button>
+      <button type="button" className="ui-action-btn song-close" aria-label="닫기" onClick={onClose}>
+        <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
     </header>}
     <div className="workspace-detail">{children}</div>
   </dialog>;
@@ -173,7 +175,7 @@ const SongContentWorkspace = () => {
     : queryDetail.loading ? <p aria-live="polite">곡 정보를 불러오는 중입니다…</p>
     : queryDetail.error ? <ErrorState message={queryDetail.error} />
     : activeItem ? <SongDetail item={activeItem} onEdit={() => setFormMode('edit')} onDeleted={finishEdit} />
-    : !mobile && <p className="workspace-placeholder">곡을 선택하면 상세 정보와 합주 미디어를 볼 수 있습니다.</p>;
+    : !mobile && <p className="workspace-placeholder">곡을 선택하면 상세 정보와 재생 미디어를 볼 수 있습니다.</p>;
   return <section className="workspace-page content-workspace song-workspace" aria-labelledby="songs-title">
     <div className="workspace-page-heading">
       <div><h1 id="songs-title">{label} 목록</h1><p>{member ? '최근 등록한 곡부터 표시합니다.' : '공개된 곡만 최신 등록순으로 표시합니다.'}</p></div>

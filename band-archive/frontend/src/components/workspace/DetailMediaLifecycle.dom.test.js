@@ -71,6 +71,7 @@ for (const kind of ['song', 'rehearsal']) {
     assert.equal(view.getByRole('button', { name: '5초 뒤로 이동' }) !== null, true);
     assert.equal(view.getByRole('button', { name: 'A-B 구간 반복' }) !== null, true);
     fireEvent.click(view.getByRole('button', { name: '음원만 듣기', exact: true }));
+    if (kind === 'song') await user.click(view.getByRole('button', { name: '댓글' }));
     await user.type(view.getByRole('textbox', { name: '댓글 내용' }), 'Resource one private draft');
     fireEvent.error(view.container.querySelector('audio'));
     await waitFor(() => assert.equal(calls.length, 2));
@@ -80,6 +81,7 @@ for (const kind of ['song', 'rehearsal']) {
     assert.equal(view.container.querySelector('video') !== null, true);
     assert.equal(view.container.querySelector('audio') === null, true);
     assert.equal(view.queryByText('미디어를 재생할 수 없습니다.') === null, true);
+    if (kind === 'song') await user.click(view.getByRole('button', { name: '댓글' }));
     assert.equal(view.getByRole('textbox', { name: '댓글 내용' }).value, '');
   });
 
@@ -92,6 +94,7 @@ for (const kind of ['song', 'rehearsal']) {
     await view.findByText('Retained later page', { exact: true });
     const first = view.getByText('Retained first page', { exact: true }).closest('.workspace-media');
     fireEvent.click(within(first).getByRole('button', { name: '음원만 듣기' }));
+    if (kind === 'song') await user.click(within(first).getByRole('button', { name: '댓글' }));
     await user.type(first.querySelector('textarea'), 'Retained comment draft');
     fireEvent.error(first.querySelector('audio'));
     await waitFor(() => assert.equal(calls.length, 3));
@@ -233,6 +236,27 @@ for (const kind of ['song', 'rehearsal']) {
     assert.equal(view.queryByText(/표시할 미디어가 없습니다/) === null, true);
   });
 }
+
+test('song actions respect independent permissions and dismiss without closing detail', async () => {
+  await load();
+  const { api } = makeApi(() => page([media(43, 'Take', { can_delete: true })]));
+  const view = render(detail('song', api, 1, {}, false, { can_edit: true, can_change_public_override: true }));
+  const track = (await view.findByText('Take')).closest('.workspace-media');
+  assert.equal(view.queryByRole('button', { name: '삭제' }) === null, true);
+  const trigger = view.getByRole('button', { name: '곡 더보기' });
+  fireEvent.click(trigger);
+  assert.ok(view.getByRole('button', { name: '이 곡만 공개' }));
+  assert.equal(view.queryByRole('button', { name: '삭제' }) === null, true);
+  fireEvent.keyDown(trigger, { key: 'Escape' });
+  assert.equal(trigger.getAttribute('aria-expanded'), 'false');
+  assert.equal(document.activeElement === trigger, true);
+  fireEvent.click(within(track).getByRole('button', { name: '미디어 더보기' }));
+  assert.ok(within(track).getByRole('button', { name: '삭제' }));
+  fireEvent.pointerDown(trigger);
+  assert.equal(view.queryByRole('button', { name: '삭제' }) === null, true);
+  view.rerender(detail('song', api, 1));
+  assert.equal(view.queryByRole('button', { name: '곡 더보기' }) === null, true);
+});
 
 test('rehearsal assigns a song to the batch, lets files override it, and refreshes its own media', async () => {
   await load();
