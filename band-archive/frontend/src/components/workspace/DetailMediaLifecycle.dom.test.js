@@ -60,6 +60,41 @@ const detail = (kind, api, id = 1, value = {}, strict = false, metadata = {}) =>
 const visible = (view, label) => view.queryByText(label, { exact: true }) !== null;
 const more = (view) => fireEvent.click(view.getByRole('button', { name: '미디어 더 불러오기', exact: true }));
 
+test('song tracks link only to their visible rehearsal or live date', async () => {
+  await load();
+  const { api } = makeApi(() => page([
+    media(1, 'First', { rehearsal_id: 17, rehearsal_date: '2026-12-12', rehearsal_type: 'REGULAR' }),
+    media(2, 'Second', { rehearsal_id: 18, rehearsal_date: '2026-12-05', rehearsal_type: 'LIVE' }),
+    media(3, 'Hidden', { rehearsal_id: 19, rehearsal_date: null }),
+    media(4, 'Unlinked'),
+  ]));
+  const view = render(h(MemoryRouter, null, detail('song', api)));
+  await view.findByText('Unlinked');
+  assert.deepEqual(view.getAllByRole('link').map(link => [link.textContent, link.getAttribute('href')]), [
+    ['2026.12.12합주', '/bands/alpha/rehearsals?rehearsal=17'],
+    ['2026.12.05공연', '/bands/alpha/rehearsals?rehearsal=18'],
+  ]);
+});
+
+test('rehearsal cards identify linked songs and share the compact player and permission menus', async () => {
+  await load();
+  const { api } = makeApi(() => page([
+    media(1, 'Take 1', { song_id: 7, can_delete: true }),
+    media(2, 'Take 2', { song_id: 9 }),
+  ]));
+  const view = render(detail('rehearsal', api, 1, {}, false, {
+    songs: [{ id: 7, title: 'Orbit' }], can_delete: true,
+  }));
+  const first = (await view.findByText('Take 1')).closest('.song-track');
+  const second = view.getByText('Take 2').closest('.song-track');
+  assert.ok(within(first).getByText('Orbit'));
+  assert.equal(within(second).queryByText('Orbit') === null, true);
+  assert.equal(view.getAllByRole('button', { name: '댓글' }).length, 2);
+  assert.equal(view.getAllByRole('button', { name: '미디어 더보기' }).length, 1);
+  fireEvent.click(view.getByRole('button', { name: '합주 더보기' }));
+  assert.ok(view.getByRole('button', { name: '삭제' }));
+});
+
 for (const kind of ['song', 'rehearsal']) {
   test(`${kind} detail resets player and comment draft across resources even when media ids match`, async () => {
     await load(); const user = userEvent.setup({ document: dom.window.document });
@@ -71,7 +106,7 @@ for (const kind of ['song', 'rehearsal']) {
     assert.equal(view.getByRole('button', { name: '5초 뒤로 이동' }) !== null, true);
     assert.equal(view.getByRole('button', { name: 'A-B 구간 반복' }) !== null, true);
     fireEvent.click(view.getByRole('button', { name: '음원만 듣기', exact: true }));
-    if (kind === 'song') await user.click(view.getByRole('button', { name: '댓글' }));
+    await user.click(view.getByRole('button', { name: '댓글' }));
     await user.type(view.getByRole('textbox', { name: '댓글 내용' }), 'Resource one private draft');
     fireEvent.error(view.container.querySelector('audio'));
     await waitFor(() => assert.equal(calls.length, 2));
@@ -81,7 +116,7 @@ for (const kind of ['song', 'rehearsal']) {
     assert.equal(view.container.querySelector('video') !== null, true);
     assert.equal(view.container.querySelector('audio') === null, true);
     assert.equal(view.queryByText('미디어를 재생할 수 없습니다.') === null, true);
-    if (kind === 'song') await user.click(view.getByRole('button', { name: '댓글' }));
+    await user.click(view.getByRole('button', { name: '댓글' }));
     assert.equal(view.getByRole('textbox', { name: '댓글 내용' }).value, '');
   });
 
@@ -94,7 +129,7 @@ for (const kind of ['song', 'rehearsal']) {
     await view.findByText('Retained later page', { exact: true });
     const first = view.getByText('Retained first page', { exact: true }).closest('.workspace-media');
     fireEvent.click(within(first).getByRole('button', { name: '음원만 듣기' }));
-    if (kind === 'song') await user.click(within(first).getByRole('button', { name: '댓글' }));
+    await user.click(within(first).getByRole('button', { name: '댓글' }));
     await user.type(first.querySelector('textarea'), 'Retained comment draft');
     fireEvent.error(first.querySelector('audio'));
     await waitFor(() => assert.equal(calls.length, 3));

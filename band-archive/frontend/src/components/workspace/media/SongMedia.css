@@ -1,3 +1,21 @@
+.track-song-title { display: block; margin-bottom: 5px; color: var(--primary-color); font-size: .82rem; font-weight: 700; }
+.rehearsal-songs { font-size: .9rem; margin: 14px 0 0; }
+.rehearsal-songs strong { color: var(--text-secondary); margin-right: 6px; }
+.rehearsal-upload:has(.workspace-muted) { grid-column: 1 / -1; }
+.song-track-heading .ui-action-btn.track-rehearsal {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 32px;
+  margin-bottom: 6px;
+  padding: 4px 8px;
+  gap: 4px;
+  font-size: .78rem;
+  color: var(--primary-color);
+  background: color-mix(in srgb, var(--primary-color) 12%, transparent);
+  border-color: transparent;
+}
+.song-track-heading .track-rehearsal:is(:hover, :focus-visible) { border-color: var(--primary-color); }
 .song-media {
   container-type: inline-size;
   margin-top: 20px;

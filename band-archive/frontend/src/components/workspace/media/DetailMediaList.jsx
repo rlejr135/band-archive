@@ -2,7 +2,7 @@ import { useWorkspace } from '../WorkspaceContext.jsx';
 import { PlaybackMedia } from './PlaybackMedia.jsx';
 import './SongMedia.css';
 
-export const DetailMediaList = ({ detailMedia, song, upload, emptyMessage = '표시할 미디어가 없습니다.' }) => {
+export const DetailMediaList = ({ detailMedia, song, songs, upload, emptyMessage = '표시할 미디어가 없습니다.' }) => {
   const { band, api, workspaceKey } = useWorkspace();
   const { mediaState, loadMedia, refreshAuthoritativeMedia, updateMedia, refreshStale } = detailMedia;
   const { loading, error, pages, pagination } = mediaState;
@@ -21,6 +21,7 @@ export const DetailMediaList = ({ detailMedia, song, upload, emptyMessage = '표
           key={media.id}
           media={media}
           song={song}
+          trackTitle={songs?.find(item => item.id === media.song_id)?.title}
           band={band}
           api={api}
           workspaceKey={workspaceKey}
@@ -37,7 +38,6 @@ export const DetailMediaList = ({ detailMedia, song, upload, emptyMessage = '표
     </>;
   }
 
-  if (!song) return <><h3>재생 미디어</h3>{content}</>;
   const count = pagination?.total ?? pages.reduce((sum, page) => sum + page.media.length, 0);
   return <div className="song-media">
     <div className="song-media-heading">

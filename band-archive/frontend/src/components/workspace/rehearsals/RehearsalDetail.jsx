@@ -1,3 +1,6 @@
+import { DetailHeader } from '../DetailHeader.jsx';
+import { SongActions } from '../songs/SongActions.jsx';
+import '../songs/SongWorkspace.css';
 import { useCallback } from 'react';
 import { bandWorkspacePaths } from '../../../services/bandWorkspaceApi.js';
 import RehearsalTypeBadge from '../../calendar/RehearsalTypeBadge.jsx';
@@ -19,9 +22,17 @@ const RehearsalDetailContent = ({ item, onEdit, onDeleted }) => {
   const detailMedia = useDetailMedia({
     api, workspaceKey, resourceId: item.id, mediaPath
   });
-  return <article><div className="detail-heading"><div><h2>{item.title}</h2><p>{`${item.date}${item.time ? ` · ${item.time}` : ''}`}</p></div>{item.can_edit && <button className="secondary-btn" onClick={onEdit}>수정</button>}<BandDeleteAction band={band} workspaceKey={workspaceKey} canDelete={item.can_delete} label="합주" path={bandWorkspacePaths.rehearsal(band.id, item.id)} onDeleted={onDeleted} /></div>
-    <dl><dt>합주 유형</dt><dd><RehearsalTypeBadge type={item.rehearsal_type} /></dd><dt>장소</dt><dd>{item.location || '-'}</dd><dt>연결된 곡</dt><dd>{item.songs?.map((song) => song.title).join(', ') || '-'}</dd><dt>메모</dt><dd>{item.memo || '-'}</dd></dl>
-    <RehearsalMediaUpload band={band} item={item} onMediaComplete={detailMedia.refreshAuthoritativeMedia} />
-    <DetailMediaList detailMedia={detailMedia} />
+  const upload = <RehearsalMediaUpload band={band} item={item} onMediaComplete={detailMedia.refreshAuthoritativeMedia} />;
+  return <article className="song-detail">
+    <DetailHeader item={item} visibility={item.archive_visibility || item.effective_visibility || item.visibility} onEdit={onEdit}
+      badge={<RehearsalTypeBadge type={item.rehearsal_type} />}
+      subtitle={[item.date, item.time, item.location].filter(Boolean).join(' · ')}
+      extra={<p className="rehearsal-songs"><strong>연결된 곡</strong> {item.songs?.map(song => song.title).join(', ') || '-'}</p>}>
+      {item.can_delete && <SongActions label="합주 더보기">
+        <BandDeleteAction band={band} workspaceKey={workspaceKey} canDelete={item.can_delete} label="합주"
+          path={bandWorkspacePaths.rehearsal(band.id, item.id)} onDeleted={onDeleted} />
+      </SongActions>}
+    </DetailHeader>
+    <DetailMediaList detailMedia={detailMedia} songs={item.songs} upload={upload} />
   </article>;
 };
