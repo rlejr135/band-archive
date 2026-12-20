@@ -27,7 +27,7 @@ from content_visibility import (
 )
 from models import (Announcement, AppUser, Band, BandMembership, Comment, GalleryImage, Media, MediaVote,
                     Member, PersonalLog, Rehearsal, Song, SongSuggestion, SongSuggestionVote, rehearsal_songs)
-from public_archive_service import song_archive_flags
+from public_archive_service import can_change_rehearsal, song_archive_flags
 from v2_content_serializers import (
     serialize_comment, serialize_media, serialize_processing, serialize_rehearsal,
     serialize_song,
@@ -470,6 +470,7 @@ def list_song_media(band_id, song_id):
         value = serialize_media(scope, item, viewer_votes.get(item.id, 0))
         rehearsal = rehearsals.get(item.rehearsal_id)
         value['rehearsal_date'] = rehearsal.date.isoformat() if rehearsal else None
+        value['can_change_rehearsal'] = can_change_rehearsal(scope, item)
         value['rehearsal_type'] = rehearsal.rehearsal_type if rehearsal else None
         values.append(value)
     return jsonify({'media': values, 'pagination': pagination})

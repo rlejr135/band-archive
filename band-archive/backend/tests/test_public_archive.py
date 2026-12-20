@@ -4,7 +4,7 @@ from datetime import date, datetime, timezone
 import json
 
 from extensions import db
-from models import AuditEvent, Band, Media, MediaVote, PublicArchiveLike, Rehearsal, Song
+from models import AppUser, AuditEvent, Band, Media, MediaVote, PublicArchiveLike, R2DeletionTask, Rehearsal, Song
 from tests.test_auth import _install_jwks, _jwk, _token
 from tests.test_band_access_phase6 import access_app, signer  # noqa: F401
 
@@ -14,6 +14,73 @@ ARCHIVE = '/api/v2/public/archive'
 
 def _headers(signer, subject='33333333-3333-3333-3333-333333333333', email='member@example.com'):
     return {'Authorization': f'Bearer {_token(signer, sub=subject, email=email)}'}
+
+
+def test_media_rehearsal_changes_only_the_existing_media_link(access_app, signer, monkeypatch):
+    from storage import storage
+    monkeypatch.setattr(storage, 'generate_url', lambda *args, **kwargs: 'https://media.example.test/play')
+    _install_jwks(access_app, [[_jwk(signer, 'key-1')]])
+    client = access_app.test_client()
+    member = _headers(signer)
+    owner = {'Authorization': f'Bearer {_token(signer)}'}
+    outsider = _headers(signer, '77777777-7777-7777-7777-777777777777', 'outsider@example.com')
+    with access_app.app_context():
+        song = Song.query.filter_by(title='A members').one()
+        band_id, song_id = song.band_id, song.id
+        first = Rehearsal(band_id=band_id, title='First', date=date(2026, 1, 1))
+        second = Rehearsal(band_id=band_id, title='Second', date=date(2026, 1, 2), rehearsal_type='LIVE')
+        detached = Rehearsal(band_id=band_id, title='Other', date=first.date, visibility='MEMBERS')
+        foreign = Rehearsal(band_id=Band.query.filter_by(slug='band-b').one().id,
+                            title='Other band', date=first.date)
+        song.rehearsals.extend((first, second))
+        media = Media(band_id=band_id, song_id=song_id, filename='take.mp4', file_type='video',
+                      created_by_membership_id=song.created_by_membership_id)
+        db.session.add_all((media, detached, foreign))
+        db.session.commit()
+        media_id, first_id, second_id = media.id, first.id, second.id
+        detached_id, foreign_id = detached.id, foreign.id
+
+    base = f'/api/v2/bands/{band_id}'
+    action = f'{base}/media/{media_id}/rehearsal'
+    listing = f'{base}/songs/{song_id}/media'
+    assert client.get(listing, headers=member).json['media'][0]['can_change_rehearsal']
+    for value in (None, False, 0, str(first_id)):
+        assert client.patch(action, headers=member, json={'rehearsal_id': value}).status_code == 400
+    for value in (detached_id, foreign_id):
+        assert client.patch(action, headers=owner, json={'rehearsal_id': value}).status_code == 404
+    target = {'rehearsal_id': second_id}
+    assert client.patch(action, headers=outsider, json=target).status_code == 403
+    for _ in range(2):
+        response = client.patch(action, headers=member, json=target)
+        assert response.status_code == 200
+        assert response.json == {'media_id': media_id, 'song_id': song_id, 'rehearsal_id': second_id,
+                                 'rehearsal_date': '2026-01-02', 'rehearsal_type': 'LIVE'}
+    assert client.get(listing, headers=member).json['media'][0]['rehearsal_date'] == '2026-01-02'
+    with access_app.app_context():
+        event = AuditEvent.query.filter_by(event_type='content.media.rehearsal.changed').one()
+        assert json.loads(event.details_json)['previous_rehearsal_id'] is None
+        media = db.session.get(Media, media_id)
+        assert media.rehearsal_id == second_id
+        media.created_by_membership_id = None
+        AppUser.query.filter_by(email='outsider@example.com').one().is_platform_admin = True
+        db.session.commit()
+    assert not client.get(listing, headers=member).json['media'][0]['can_change_rehearsal']
+    assert client.patch(action, headers=member, json={'rehearsal_id': first_id}).status_code == 403
+    assert client.patch(action, headers=owner, json={'rehearsal_id': first_id}).status_code == 200
+    assert client.patch(action, headers=outsider, json=target).status_code == 200
+    with access_app.app_context():
+        media = db.session.get(Media, media_id)
+        assert {event.id for event in media.song.rehearsals} == {first_id, second_id}
+        media.rehearsal_id = detached_id
+        db.session.commit()
+    assert client.patch(action, headers=owner, json=target).status_code == 409
+    assert not client.get(listing, headers=owner).json['media'][0]['can_change_rehearsal']
+    with access_app.app_context():
+        assert db.session.get(Media, media_id).rehearsal_id == detached_id
+        db.session.add(R2DeletionTask(band_id=band_id, resource_type='media', resource_id=media_id,
+                                      object_keys=['media/take.mp4']))
+        db.session.commit()
+    assert client.patch(action, headers=owner, json=target).status_code == 404
 
 
 def test_public_override_does_not_expose_other_songs_and_can_be_revoked(access_app, signer, monkeypatch):

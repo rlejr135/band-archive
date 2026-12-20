@@ -3,7 +3,7 @@
 from sqlalchemy import and_, exists, or_, select, text
 from sqlalchemy.orm import selectinload
 
-from band_access import MEMBERS, PUBLIC, BandReadScope, MembershipAudience, RequestAudience
+from band_access import MEMBERS, PUBLIC, BandReadScope, MembershipAudience, RequestAudience, content_capabilities
 from band_content_predicates import _creator_is_scoped_sql, _not_pending_delete
 from band_service import audit
 from content_queries import (
@@ -189,6 +189,69 @@ def change_song_public_override(band_id, song_id, actor_id, data):
     return _run_visibility_write(band_id, actor_id, operation)
 
 
+def _lock_media(scope, media_id):
+    media = _lock_item(Media.query.options(
+        selectinload(Media.rehearsal), selectinload(Media.song).selectinload(Song.rehearsals),
+    ).filter(
+        Media.id == media_id, Media.band_id == scope.band_id,
+        _creator_is_scoped_sql(Media, scope),
+        _direct_rehearsal_allowed_sql(public_only=False),
+        _linked_rehearsals_allowed_sql(public_only=False),
+        *_media_pending_deletes_sql(), restriction_predicate(Media, band_id=scope.band_id),
+    ))
+    if not graph_is_scoped(scope, media):
+        raise NotFoundError('Resource not found')
+    return media
+
+
+def _can_edit_media(scope, media):
+    return bool(media.band_id == scope.band_id and can_change_archive_visibility(scope)
+                and (scope.audience.is_platform_admin or content_capabilities(scope, media)['can_edit']))
+
+
+def _loses_private_parent(media):
+    # A detached legacy event can be the only remaining private rehearsal.
+    return (media.rehearsal is not None and media.rehearsal.visibility == MEMBERS
+            and all(event.visibility == PUBLIC for event in media.song.rehearsals))
+
+
+def can_change_rehearsal(scope, media):
+    return _can_edit_media(scope, media) and not _loses_private_parent(media)
+
+
+def change_media_rehearsal(band_id, media_id, actor_id, data):
+    target = data.get('rehearsal_id')
+    if set(data) != {'rehearsal_id'} or type(target) is not int or not 0 < target <= 2147483647:
+        raise ValidationError('Only a positive rehearsal_id is accepted.')
+
+    def operation(scope, band, actor):
+        media = _lock_media(scope, media_id)
+        if not _can_edit_media(scope, media):
+            raise ValidationError('Insufficient media permissions.', 403)
+        rehearsal = _lock_item(Rehearsal.query.filter(
+            Rehearsal.id == target, Rehearsal.band_id == band.id,
+            Rehearsal.songs.any(Song.id == media.song_id),
+            _creator_is_scoped_sql(Rehearsal, scope),
+            restriction_predicate(Rehearsal, band_id=band.id),
+            _not_pending_delete(Rehearsal, 'rehearsal'),
+        ))
+        if not graph_is_scoped(scope, rehearsal):
+            raise NotFoundError('Resource not found')
+        previous = media.rehearsal_id
+        if previous != target:
+            if _loses_private_parent(media):
+                raise ValidationError('Cannot remove a private rehearsal restriction.', 409)
+            media.rehearsal = rehearsal
+            db.session.flush()
+            audit('content.media.rehearsal.changed', actor, band, media, {
+                'previous_rehearsal_id': previous, 'rehearsal_id': target,
+            })
+        return {'media_id': media.id, 'song_id': media.song_id, 'rehearsal_id': target,
+                'rehearsal_date': rehearsal.date.isoformat(), 'rehearsal_type': rehearsal.rehearsal_type}
+
+    return _run_visibility_write(band_id, actor_id, operation)
+
+
 def change_media_visibility(band_id, media_id, actor_id, data):
     visibility = data.get('visibility')
     if visibility not in (PUBLIC, MEMBERS):
@@ -196,17 +259,7 @@ def change_media_visibility(band_id, media_id, actor_id, data):
     _check_confirmation(data, 'visibility', visibility == PUBLIC)
 
     def operation(scope, band, actor):
-        media = _lock_item(Media.query.options(
-            selectinload(Media.rehearsal), selectinload(Media.song).selectinload(Song.rehearsals),
-        ).filter(
-            Media.id == media_id, Media.band_id == band.id,
-            _creator_is_scoped_sql(Media, scope),
-            _direct_rehearsal_allowed_sql(public_only=False),
-            _linked_rehearsals_allowed_sql(public_only=False),
-            *_media_pending_deletes_sql(), restriction_predicate(Media, band_id=band.id),
-        ))
-        if not graph_is_scoped(scope, media):
-            raise NotFoundError('Resource not found')
+        media = _lock_media(scope, media_id)
         if media.visibility != visibility:
             if visibility == PUBLIC:
                 confirm_public_expansion(data, actor, band, media)
