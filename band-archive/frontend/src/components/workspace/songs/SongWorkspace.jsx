@@ -1,7 +1,8 @@
 import { isActiveBandMembership } from '../../../services/bandMembership.js';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { bandWorkspacePaths } from '../../../services/bandWorkspaceApi.js';
+import { DetailDialog } from '../DetailDialog.jsx';
 import { ErrorState } from '../WorkspaceFeedback.jsx';
 import { useWorkspace } from '../WorkspaceContext.jsx';
 import { useCollection } from '../useCollection.js';
@@ -66,28 +67,6 @@ const RehearsalDates = ({ song, today, popover, setPopover }) => {
       ) : <p>표시할 합주 기록이 없습니다.</p>}
     </div>}
   </div>;
-};
-
-const SongDialog = ({ editing, onClose, children }) => {
-  const ref = useRef(null);
-  useLayoutEffect(() => {
-    const dialog = ref.current;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
-  return <dialog className="song-dialog" ref={ref} aria-label={editing ? '곡 수정' : '곡 상세'}
-    onCancel={(event) => {
-      event.preventDefault();
-      if (!editing) onClose();
-    }}>
-    {!editing && <header>
-      <strong>곡 상세</strong>
-      <button type="button" className="ui-action-btn song-close" aria-label="닫기" onClick={onClose}>
-        <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
-      </button>
-    </header>}
-    <div className="workspace-detail">{children}</div>
-  </dialog>;
 };
 
 export const SongWorkspace = () => {
@@ -201,7 +180,7 @@ const SongContentWorkspace = () => {
           {pagination?.has_more && <button className="secondary-btn" disabled={loading} onClick={loadMore}>{loading ? '불러오는 중…' : '더 불러오기'}</button>}
         </div>
         {detail && (mobile && formMode !== 'create'
-          ? <SongDialog editing={formMode === 'edit'} onClose={closeDetail}>{detail}</SongDialog>
+          ? <DetailDialog label={label} editing={formMode === 'edit'} onClose={closeDetail}>{detail}</DetailDialog>
           : <div className="workspace-detail">{detail}</div>)}
       </div>}
   </section>;
