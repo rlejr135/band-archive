@@ -87,7 +87,7 @@ body:has(.song-dialog[open]) { overflow: hidden; }
 .song-detail { min-width: 0; overflow-wrap: anywhere; --radius-default: 8px; }
 .song-detail .song-track { border-radius: max(12px, var(--radius-md)); }
 .song-detail .song-play.ui-action-btn { border-radius: 50%; }
-.song-workspace .workspace-grid > .workspace-detail:has(.song-detail) {
+:is(.song-workspace, .rehearsal-workspace) .workspace-grid > .workspace-detail:has(.song-detail) {
   padding: 22px;
   border: 1px solid var(--border-color);
   border-radius: max(14px, var(--radius-lg));

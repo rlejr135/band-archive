@@ -64,6 +64,11 @@ const RehearsalContentWorkspace = () => {
   const createDialogOpen = formMode === 'create' && createPresentation === 'modal';
   const reportSaving = (value) => { createSavingRef.current = value; setCreateSaving(value); };
   const inlineDetail = mobile && activeItem && entries.some((entry) => entry.id === activeItem.id) && formMode !== 'create';
+  useEffect(() => {
+    if (detailValue && !loading && (activeItem || queryDetail.error)) {
+      document.getElementById(detailPanelId)?.scrollIntoView?.({ block: 'start' });
+    }
+  }, [detailValue, loading, activeItem, queryDetail.error, detailPanelId]);
   const detailPanel = <div className="workspace-detail" id={detailPanelId} role="region" aria-label="합주 상세">{formMode && !createDialogOpen ? <RehearsalForm key={`rehearsals:${formMode}:${formMode === 'edit' ? activeItem?.id ?? '' : 'new'}`} item={formMode === 'edit' ? activeItem : null} onDone={finishEdit} onCancel={cancelEdit} /> : detailValue != null ? queryDetail.loading ? <p aria-live="polite">{label} 정보를 불러오는 중입니다…</p> : queryDetail.error ? <ErrorState message={queryDetail.error} /> : activeItem ? <RehearsalDetail item={activeItem} onEdit={() => setFormMode('edit')} onDeleted={deleteActive} /> : <p className="workspace-placeholder">항목을 불러오지 못했습니다.</p> : activeItem ? <RehearsalDetail item={activeItem} onEdit={() => setFormMode('edit')} onDeleted={deleteActive} /> : <p className="workspace-placeholder">항목을 선택하면 상세 정보와 재생 미디어를 볼 수 있습니다.</p>}</div>;
   return <section className="workspace-page content-workspace rehearsal-workspace" aria-labelledby="rehearsals-title">
     <div className="workspace-page-heading"><div><h1 id="rehearsals-title">{label} 목록</h1><p>{member ? `${label}을 관리하고 재생 미디어를 확인하세요.` : `공개된 ${label}만 표시합니다.`}</p></div>{member && formMode !== 'edit' && <button ref={headerCreate} className="primary-btn" onClick={startCreate}>{label} 추가</button>}</div>
