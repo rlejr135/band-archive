@@ -388,10 +388,14 @@ def _song_or_404(song_id, scope):
     return song
 
 
+def _readable_rehearsals(scope):
+    return visible_query(Rehearsal.query, Rehearsal, scope, parent_visibility=scope.band_visibility).filter(
+        *_rehearsal_graph_sql(scope), _not_pending_delete(Rehearsal, 'rehearsal'),
+    )
+
+
 def _rehearsal_or_404(rehearsal_id, scope):
-    rehearsal = visible_query(Rehearsal.query, Rehearsal, scope, parent_visibility=scope.band_visibility).filter(
-        Rehearsal.id == rehearsal_id, *_rehearsal_graph_sql(scope), _not_pending_delete(Rehearsal, 'rehearsal'),
-    ).one_or_none()
+    rehearsal = _readable_rehearsals(scope).filter(Rehearsal.id == rehearsal_id).one_or_none()
     if rehearsal is None or not visible_to_scope(scope, rehearsal_visibility(scope, rehearsal)):
         raise NotFoundError('Resource not found')
     return rehearsal
@@ -453,7 +457,22 @@ def list_song_media(band_id, song_id):
     query = query.filter(_not_pending_delete(Media, 'media'))
     page, pagination = _page_query(query, (Media.vote_score.desc(), Media.id.asc()), limit, offset)
     viewer_votes = _page_viewer_votes(scope, page)
-    return jsonify({'media': [serialize_media(scope, item, viewer_votes.get(item.id, 0)) for item in page], 'pagination': pagination})
+    # Only link direct media parents that pass the rehearsal detail route's checks.
+    ids = {item.rehearsal_id for item in page if item.rehearsal_id is not None}
+    rehearsals = {}
+    if ids:
+        rows = _readable_rehearsals(scope).filter(Rehearsal.id.in_(ids)).with_entities(
+            Rehearsal.id, Rehearsal.date, Rehearsal.rehearsal_type,
+        )
+        rehearsals = {row.id: row for row in rows}
+    values = []
+    for item in page:
+        value = serialize_media(scope, item, viewer_votes.get(item.id, 0))
+        rehearsal = rehearsals.get(item.rehearsal_id)
+        value['rehearsal_date'] = rehearsal.date.isoformat() if rehearsal else None
+        value['rehearsal_type'] = rehearsal.rehearsal_type if rehearsal else None
+        values.append(value)
+    return jsonify({'media': values, 'pagination': pagination})
 
 
 def _featured_media_query(scope):
