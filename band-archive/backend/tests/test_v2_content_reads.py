@@ -143,6 +143,8 @@ def test_visitor_content_read_envelopes_filter_nested_members_only_graphs_and_ne
     item = media.get_json()['media'][0]
     assert 'object_key' not in item and 'filename' not in item
     assert item['display_name'] == 'visible.mp4'
+    assert item['rehearsal_date'] == '2026-01-02'
+    assert item['rehearsal_type'] == 'UNCLASSIFIED'
     # Direct R2 presigned URLs are expected to encode a storage path.  It is
     # the only response field allowed to do so, and expires at the policy TTL.
     assert 'bands/b/public/visible-720.mp4' in item['playback']['video_url']
@@ -165,6 +167,26 @@ def test_visitor_content_read_envelopes_filter_nested_members_only_graphs_and_ne
     assert all('replies' not in item for item in flat_comments)
     assert any(item['parent_id'] is not None and item['content'] == 'reply' for item in flat_comments)
     assert client.get(f"{base}/media/{content_graph['hidden_media']}/comments").status_code == 404
+
+
+def test_song_media_uses_only_direct_readable_rehearsal(access_app, content_graph, monkeypatch):
+    from storage import storage
+    monkeypatch.setattr(storage, 'generate_url', lambda *args, **kwargs: 'signed')
+    client = access_app.test_client()
+    base = f"/api/v2/bands/{content_graph['public_band']}"
+    path = f"{base}/songs/{content_graph['playback_song']}/media"
+    with access_app.app_context():
+        live = Rehearsal(band_id=content_graph['public_band'], visibility='PUBLIC',
+                         title='Live', date=date(2026, 2, 1), rehearsal_type='LIVE')
+        db.session.add(live)
+        db.session.flush()
+        live_id = live.id
+        for parent_id, expected in ((live_id, ('2026-02-01', 'LIVE')), (None, (None, None)),
+                                    (content_graph['corrupt_rehearsal'], (None, None))):
+            db.session.get(Media, content_graph['public_media']).rehearsal_id = parent_id
+            db.session.commit()
+            item = client.get(path).get_json()['media'][0]
+            assert (item['rehearsal_date'], item['rehearsal_type']) == expected
 
 
 def test_media_display_name_uses_sanitized_original_name_and_safe_fallbacks(
