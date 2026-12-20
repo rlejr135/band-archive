@@ -4,6 +4,8 @@ import { JSDOM } from 'jsdom';
 import { createServer } from 'vite';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' });
+dom.window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+dom.window.HTMLDialogElement.prototype.close = function () { this.open = false; };
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Event: dom.window.Event });
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.window.navigator });
 // React DOM must detect the actual DOM event capabilities, not its server fallback.
@@ -25,30 +27,46 @@ const load = async () => {
   Picker = (await vite.ssrLoadModule('/src/components/workspace/rehearsals/RehearsalSongPicker.jsx')).RehearsalSongPicker;
 };
 afterEach(() => cleanup()); after(async () => { await vite?.close(); dom.window.close(); delete globalThis.__rehearsalWorkspace; });
-const screen = () => h(MemoryRouter, null, h(Workspace));
+const screen = (entry = '/') => h(MemoryRouter, { initialEntries: [entry] }, h(Workspace));
 const setup = (mobile) => {
   window.matchMedia = () => ({ matches: mobile, addEventListener() {}, removeEventListener() {} });
   globalThis.__rehearsalWorkspace = { band: { id: 1, slug: 'one', membership: { role: 'owner' } }, workspaceKey: 'one:user', api: { requestJson: async () => ({ rehearsals: [{ id: 2, title: '최신 합주', date: '2026-11-06' }, { id: 1, title: '이전 합주', date: '2026-10-01' }], pagination: { has_more: false } }) } };
 };
 
-test('mobile opens exactly one detail directly inside the selected card and collapses it', async () => {
+test('mobile opens one rehearsal detail dialog outside the selected card and closes it', async () => {
   await load(); setup(true); const view = render(screen());
   const first = await view.findByRole('button', { name: /최신 합주/ });
   fireEvent.click(first);
-  assert.equal(first.getAttribute('aria-expanded'), 'true');
-  assert.equal(view.getAllByRole('region', { name: '합주 상세' }).length, 1);
-  assert.ok(first.closest('li').contains(view.getByText('상세 최신 합주')));
-  assert.equal(document.getElementById(first.getAttribute('aria-controls')) === view.getByRole('region', { name: '합주 상세' }), true);
-  fireEvent.click(view.getByRole('button', { name: /이전 합주/ }));
+  const dialog = view.getByRole('dialog', { name: '합주 상세' });
+  assert.equal(dialog.open, true);
+  assert.equal(first.closest('li').contains(dialog), false);
+  assert.ok(dialog.contains(view.getByText('상세 최신 합주')));
+  fireEvent.click(view.getByRole('button', { name: '닫기' }));
+  assert.equal(view.queryByRole('dialog') === null, true);
   assert.equal(view.queryByText('상세 최신 합주') === null, true);
   fireEvent.click(view.getByRole('button', { name: /이전 합주/ }));
-  assert.equal(view.queryByText('상세 이전 합주') === null, true);
+  assert.ok(view.getByRole('dialog', { name: '합주 상세' }).contains(view.getByText('상세 이전 합주')));
+});
+
+test('mobile opens a linked rehearsal outside the current list page and returns to the list', async () => {
+  await load(); setup(true);
+  const { api } = globalThis.__rehearsalWorkspace;
+  const list = api.requestJson;
+  api.requestJson = async path => path.endsWith('/rehearsals/9')
+    ? { rehearsal: { id: 9, title: '연결된 합주' } } : list(path);
+  const view = render(screen('/bands/one/rehearsals?rehearsal=9'));
+  const detail = await view.findByText('상세 연결된 합주');
+  assert.ok(view.getByRole('dialog', { name: '합주 상세' }).contains(detail));
+  fireEvent.click(view.getByRole('button', { name: '닫기' }));
+  await waitFor(() => assert.equal(view.queryByRole('dialog') === null, true));
+  assert.ok(view.getByRole('button', { name: /최신 합주/ }));
 });
 
 test('desktop keeps detail alongside the list and band changes discard selected IDs', async () => {
   await load(); setup(false); const view = render(screen());
   const first = await view.findByRole('button', { name: /최신 합주/ }); fireEvent.click(first);
   assert.equal(first.closest('li').contains(view.getByText('상세 최신 합주')), false);
+  assert.equal(view.queryByRole('dialog') === null, true);
   globalThis.__rehearsalWorkspace = { ...globalThis.__rehearsalWorkspace, band: { id: 2, slug: 'two', membership: {} }, workspaceKey: 'two:user' };
   view.rerender(screen());
   assert.equal(view.queryByText('상세 최신 합주') === null, true);

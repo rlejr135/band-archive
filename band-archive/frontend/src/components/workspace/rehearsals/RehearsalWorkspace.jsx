@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { bandWorkspacePaths } from '../../../services/bandWorkspaceApi.js';
 import RehearsalTypeBadge from '../../calendar/RehearsalTypeBadge.jsx';
 import { RehearsalTabs } from '../AvailabilityCalendar.jsx';
+import { DetailDialog } from '../DetailDialog.jsx';
 import { ErrorState } from '../WorkspaceFeedback.jsx';
 import { useWorkspace } from '../WorkspaceContext.jsx';
 import { useCollection } from '../useCollection.js';
@@ -56,25 +57,32 @@ const RehearsalContentWorkspace = () => {
     ['create', 'date', 'period', 'availability'].forEach((key) => next.delete(key));
     setSearchParams(next, { replace: true });
   };
-  const selectEntry = (entry) => { setSelected(mobile && activeItem?.id === entry.id ? null : entry); setFormMode(null); if (detailValue != null) clearDetailQuery(); };
+  const selectEntry = (entry) => { setSelected(entry); setFormMode(null); if (detailValue != null) clearDetailQuery(); };
   const startCreate = (event) => { createTrigger.current = event?.currentTarget || headerCreate.current; setCreatePresentation(mobile ? 'modal' : 'pane'); setSelected(null); setFormMode('create'); if (detailValue != null) clearDetailQuery(); };
   const deleteActive = () => { setSelected(null); setFormMode(null); if (detailValue != null) clearDetailQuery(); refresh(); };
   const finishEdit = () => { createSavingRef.current = false; setCreateSaving(false); setFormMode(null); setSelected(null); if (detailValue != null || searchParams.has('create')) clearDetailQuery(); refresh(); };
   const cancelEdit = () => { if (createSavingRef.current) return; setFormMode(null); if (searchParams.has('create')) { clearDetailQuery(); refresh(); } };
   const createDialogOpen = formMode === 'create' && createPresentation === 'modal';
   const reportSaving = (value) => { createSavingRef.current = value; setCreateSaving(value); };
-  const inlineDetail = mobile && activeItem && entries.some((entry) => entry.id === activeItem.id) && formMode !== 'create';
+  const showDialog = mobile && formMode !== 'create' && (activeItem != null || detailValue != null);
   useEffect(() => {
-    if (detailValue && !loading && (activeItem || queryDetail.error)) {
+    if (!mobile && detailValue && !loading && (activeItem || queryDetail.error)) {
       document.getElementById(detailPanelId)?.scrollIntoView?.({ block: 'start' });
     }
-  }, [detailValue, loading, activeItem, queryDetail.error, detailPanelId]);
-  const detailPanel = <div className="workspace-detail" id={detailPanelId} role="region" aria-label="합주 상세">{formMode && !createDialogOpen ? <RehearsalForm key={`rehearsals:${formMode}:${formMode === 'edit' ? activeItem?.id ?? '' : 'new'}`} item={formMode === 'edit' ? activeItem : null} onDone={finishEdit} onCancel={cancelEdit} /> : detailValue != null ? queryDetail.loading ? <p aria-live="polite">{label} 정보를 불러오는 중입니다…</p> : queryDetail.error ? <ErrorState message={queryDetail.error} /> : activeItem ? <RehearsalDetail item={activeItem} onEdit={() => setFormMode('edit')} onDeleted={deleteActive} /> : <p className="workspace-placeholder">항목을 불러오지 못했습니다.</p> : activeItem ? <RehearsalDetail item={activeItem} onEdit={() => setFormMode('edit')} onDeleted={deleteActive} /> : <p className="workspace-placeholder">항목을 선택하면 상세 정보와 재생 미디어를 볼 수 있습니다.</p>}</div>;
+  }, [mobile, detailValue, loading, activeItem, queryDetail.error, detailPanelId]);
+  const detail = formMode && !createDialogOpen
+    ? <RehearsalForm key={formMode === 'edit' ? activeItem?.id : 'new'} item={formMode === 'edit' ? activeItem : null} onDone={finishEdit} onCancel={cancelEdit} />
+    : queryDetail.loading ? <p aria-live="polite">{label} 정보를 불러오는 중입니다…</p>
+    : queryDetail.error ? <ErrorState message={queryDetail.error} />
+    : activeItem ? <RehearsalDetail item={activeItem} onEdit={() => setFormMode('edit')} onDeleted={deleteActive} />
+    : !mobile && <p className="workspace-placeholder">항목을 선택하면 상세 정보와 재생 미디어를 볼 수 있습니다.</p>;
   return <section className="workspace-page content-workspace rehearsal-workspace" aria-labelledby="rehearsals-title">
     <div className="workspace-page-heading"><div><h1 id="rehearsals-title">{label} 목록</h1><p>{member ? `${label}을 관리하고 재생 미디어를 확인하세요.` : `공개된 ${label}만 표시합니다.`}</p></div>{member && formMode !== 'edit' && <button ref={headerCreate} className="primary-btn" onClick={startCreate}>{label} 추가</button>}</div>
     {!member && <WriteGuidance />}
-    {loading && entries.length === 0 ? <p aria-live="polite">{label}을 불러오는 중입니다…</p> : error ? <ErrorState message={error} retry={refresh} /> : entries.length === 0 && !formMode && detailValue == null ? <div className="workspace-empty"><p>표시할 {label}이 없습니다.</p>{member && <button className="secondary-btn" onClick={startCreate}>첫 {label} 추가</button>}</div> : <div className="workspace-grid"><div className="workspace-list"><ul>{entries.map((entry) => <li key={entry.id}><button className={activeItem?.id === entry.id ? 'workspace-row selected' : 'workspace-row'} aria-expanded={activeItem?.id === entry.id} aria-controls={activeItem?.id === entry.id ? detailPanelId : undefined} onClick={() => selectEntry(entry)}><strong>{entry.title}</strong><span>{entry.date}</span><span className="rehearsal-row-meta"><RehearsalTypeBadge type={entry.rehearsal_type} /><small>{entry.effective_visibility === 'MEMBERS' ? '멤버 전용' : '공개'} · {entry.status || (entry.songs?.length ? `${entry.songs.length}곡` : '')}</small></span></button>{inlineDetail && activeItem.id === entry.id && <div className="rehearsal-inline-detail">{detailPanel}</div>}</li>)}</ul>{pagination?.has_more && <button className="secondary-btn" disabled={loading} onClick={loadMore}>{loading ? '불러오는 중…' : '더 불러오기'}</button>}</div>
-      {!inlineDetail && detailPanel}</div>}
+    {loading && entries.length === 0 ? <p aria-live="polite">{label}을 불러오는 중입니다…</p> : error ? <ErrorState message={error} retry={refresh} /> : entries.length === 0 && !formMode && detailValue == null ? <div className="workspace-empty"><p>표시할 {label}이 없습니다.</p>{member && <button className="secondary-btn" onClick={startCreate}>첫 {label} 추가</button>}</div> : <div className="workspace-grid"><div className="workspace-list"><ul>{entries.map((entry) => <li key={entry.id}><button className={activeItem?.id === entry.id ? 'workspace-row selected' : 'workspace-row'} aria-haspopup={mobile ? 'dialog' : undefined} aria-expanded={mobile ? undefined : activeItem?.id === entry.id} aria-controls={!mobile && activeItem?.id === entry.id ? detailPanelId : undefined} onClick={() => selectEntry(entry)}><strong>{entry.title}</strong><span>{entry.date}</span><span className="rehearsal-row-meta"><RehearsalTypeBadge type={entry.rehearsal_type} /><small>{entry.effective_visibility === 'MEMBERS' ? '멤버 전용' : '공개'} · {entry.status || (entry.songs?.length ? `${entry.songs.length}곡` : '')}</small></span></button></li>)}</ul>{pagination?.has_more && <button className="secondary-btn" disabled={loading} onClick={loadMore}>{loading ? '불러오는 중…' : '더 불러오기'}</button>}</div>
+      {detail && (showDialog
+        ? <DetailDialog label={label} editing={formMode === 'edit'} onClose={() => selectEntry(null)}>{detail}</DetailDialog>
+        : <div className="workspace-detail" id={detailPanelId} role="region" aria-label="합주 상세">{detail}</div>)}</div>}
     {createDialogOpen && <RehearsalCreateDialog saving={createSaving} onClose={cancelEdit} returnFocusRef={createTrigger} fallbackFocusRef={headerCreate}><RehearsalForm onDone={finishEdit} onCancel={cancelEdit} onSavingChange={reportSaving} /></RehearsalCreateDialog>}
   </section>;
 };
