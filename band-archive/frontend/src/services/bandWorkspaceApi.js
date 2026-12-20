@@ -19,6 +19,7 @@ export const bandWorkspacePaths = {
   songFeaturedMedia: (bandId, songId) => `${bandBase(bandId)}/songs/${Number(songId)}/featured-media`,
   rehearsalMedia: (bandId, rehearsalId, page) => `${bandBase(bandId)}/rehearsals/${Number(rehearsalId)}/media${pageQuery(page)}`,
   mediaVisibility: (bandId, mediaId) => `${bandBase(bandId)}/media/${Number(mediaId)}/visibility`,
+  mediaRehearsal: (bandId, mediaId) => `${bandBase(bandId)}/media/${Number(mediaId)}/rehearsal`,
   mediaVote: (bandId, mediaId) => `${bandBase(bandId)}/media/${Number(mediaId)}/vote`,
   mediaComments: (bandId, mediaId, page) => `${bandBase(bandId)}/media/${Number(mediaId)}/comments${pageQuery(page)}`,
   mediaCommentsWrite: (bandId, mediaId) => `${bandBase(bandId)}/media/${Number(mediaId)}/comments`,

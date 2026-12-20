@@ -5,6 +5,7 @@ import { useServicePolicy } from '../../context/ServicePolicyContext.jsx';
 import { createAuthenticatedApiClient } from '../../services/authApiClient.js';
 import { uploadPolicyConfirmation, uploadPolicyMode } from '../../services/uploadPolicy.js';
 import { PolicyChecks } from '../auth/PolicyPages.jsx';
+import { RehearsalOptions } from './RehearsalOptions.jsx';
 
 export const UploadReview = (props) => {
   const { user, authGeneration = 0 } = useAuth();
@@ -13,6 +14,7 @@ export const UploadReview = (props) => {
     user?.id || 'anonymous', authGeneration, props.band?.id || '',
     props.files.map((entry) => entry.id).join(','), props.parentVisibility || '',
     props.songs?.map((song) => [song.id, song.effective_visibility || song.visibility].join('-')).join(','),
+    props.rehearsals?.map((item) => [item.id, item.date, item.effective_visibility || item.visibility].join('-')).join(','),
     props.band?.default_visibility || '', config?.policies?.ready,
     config?.policies?.terms_version, config?.policies?.privacy_version,
     config?.policies?.upload?.version, config?.policies?.upload?.enabled,
@@ -20,7 +22,7 @@ export const UploadReview = (props) => {
   return <UploadReviewForm key={identity} {...props} />;
 };
 
-const UploadReviewForm = ({ files, band, parentVisibility, targetLabel, songs, onAssignSong, onExclude, onCancel, onStart }) => {
+const UploadReviewForm = ({ files, band, parentVisibility, targetLabel, songs, rehearsals, onAssignSong, onExclude, onCancel, onStart }) => {
   const { getAccessToken, refreshSession } = useAuth();
   const { config, loading, error, retry } = useServicePolicy();
   const api = useMemo(() => createAuthenticatedApiClient({ getAccessToken, refreshSession }), [getAccessToken, refreshSession]);
@@ -32,6 +34,7 @@ const UploadReviewForm = ({ files, band, parentVisibility, targetLabel, songs, o
   const [rights, setRights] = useState(false);
   const [visibility, setVisibility] = useState('MEMBERS');
   const [bulkSong, setBulkSong] = useState('');
+  const [rehearsalChoice, setRehearsalChoice] = useState('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
   const controller = useRef(null);
@@ -64,7 +67,9 @@ const UploadReviewForm = ({ files, band, parentVisibility, targetLabel, songs, o
   const songOptions = songs?.map(({ id, title, artist }) => <option key={id} value={id}>{title}{artist ? ` · ${artist}` : ''}</option>);
   const canApplyBulk = songsById.has(Number(bulkSong)) && files.some((entry) => entry.songId !== Number(bulkSong));
   const needsSong = songs && files.some((entry) => !songsById.has(entry.songId));
-  const canStart = files.length > 0 && !needsSong && mode !== 'unavailable' && (
+  const rehearsal = rehearsals?.find((item) => String(item.id) === rehearsalChoice);
+  const needsRehearsalChoice = rehearsals?.length > 0 && !rehearsal && rehearsalChoice !== 'none';
+  const canStart = files.length > 0 && !needsSong && !needsRehearsalChoice && mode !== 'unavailable' && (
     mode === 'disabled' || (
       notice && rights && ['accepted', 'required'].includes(status)
       && (status !== 'required' || (terms && age))
@@ -96,7 +101,7 @@ const UploadReviewForm = ({ files, band, parentVisibility, targetLabel, songs, o
       const uploadPolicy = mode === 'enabled'
         ? uploadPolicyConfirmation(config, globalThis.crypto.randomUUID(), visibility)
         : undefined;
-      await onStart({ uploadPolicy });
+      await onStart({ uploadPolicy, selectedRehearsalId: rehearsal?.id });
     } catch {
       if (current.current && !request.signal.aborted) {
         setFailure('업로드를 시작하지 못했습니다. 현재 안내와 권한을 확인한 뒤 다시 시도해 주세요.');
@@ -109,7 +114,8 @@ const UploadReviewForm = ({ files, band, parentVisibility, targetLabel, songs, o
     }
   };
 
-  const limitedByParent = parentVisibility === 'MEMBERS' || band?.default_visibility === 'MEMBERS';
+  const limitedByParent = parentVisibility === 'MEMBERS' || band?.default_visibility === 'MEMBERS'
+    || (rehearsal?.effective_visibility || rehearsal?.visibility) === 'MEMBERS';
   const visibilityLabel = (limited) => visibility === 'MEMBERS' || limited
     ? '유효 공개 범위: 밴드 멤버 전용'
     : '유효 공개 범위: 전체 공개 — 비회원도 볼 수 있습니다.';
@@ -126,6 +132,16 @@ const UploadReviewForm = ({ files, band, parentVisibility, targetLabel, songs, o
   return <section className="upload-review" aria-label="업로드 전 확인">
     <h3>업로드 전 확인</h3>
     <p>{band?.name || '선택한 밴드'} · {targetLabel || '미디어'} · {files.length}개 파일</p>
+    {rehearsals?.length === 0 && <p className="upload-review-help">연결된 합주가 없어 곡에만 업로드됩니다.</p>}
+    {rehearsals?.length > 0 && <div className="upload-review-bulk">
+      <label>모든 파일에 연결할 합주일
+        <select value={rehearsalChoice} disabled={busy} onChange={(event) => { setRehearsalChoice(event.target.value); setRights(false); }}>
+          <option value="" disabled>합주일 선택…</option>
+          <RehearsalOptions rehearsals={rehearsals} />
+          <option value="none">합주 미연결 · 곡에만 업로드</option>
+        </select>
+      </label>
+    </div>}
     {songs?.length > 1 && files.length > 1 && <div className="upload-review-bulk">
       <label>모든 파일에 연결할 곡
         <select value={bulkSong} disabled={busy} onChange={(event) => setBulkSong(event.target.value)}>

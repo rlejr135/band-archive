@@ -9,6 +9,7 @@ import './FileUpload.css';
 const FileUploadSession = ({
   songId,
   songs,
+  rehearsals,
   rehearsalId,
   memberId,
   band,
@@ -26,7 +27,11 @@ const FileUploadSession = ({
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
   const { uploadBatch, cancel, cancelByNativeId, transport, nativePending, subscribeMediaCompletion } = useMediaUpload();
   const inputId = useId();
-  const nativeTarget = useMemo(() => ({ ...(memberId ? { memberId } : { songId, rehearsalId }), bandId: band?.id }), [band?.id,memberId,rehearsalId,songId]);
+  const chooseRehearsal = Boolean(songId && rehearsals && !rehearsalId);
+  const nativeTarget = useMemo(() => ({
+    ...(memberId ? { memberId } : chooseRehearsal ? { songId } : { songId, rehearsalId }),
+    bandId: band?.id,
+  }), [band?.id, chooseRehearsal, memberId, rehearsalId, songId]);
   const onMediaCompleteRef = useRef(onMediaComplete);
 
   useEffect(() => { onMediaCompleteRef.current = onMediaComplete; }, [onMediaComplete]);
@@ -72,12 +77,12 @@ const FileUploadSession = ({
     const assignedSongId = Number(value);
     setStaged((previous) => previous.map((entry) => targets.has(entry.id) ? { ...entry, songId: assignedSongId } : entry));
   };
-  const startFiles = async ({ uploadPolicy }) => {
+  const startFiles = async ({ uploadPolicy, selectedRehearsalId }) => {
     if (starting.current || !staged.length || !live.current) return;
     starting.current = true;
     const selected = staged; setStaged([]);
     const patch = (id, value) => { if (live.current) setUploadProgress((previous) => ({ ...previous, [id]: { ...previous[id], ...value } })); };
-    const optionsFor = ({ id, file, songId: assignedSongId }) => ({ key: id, file, songId: assignedSongId ?? songId, rehearsalId, memberId, band, uploadPolicy,
+    const optionsFor = ({ id, file, songId: assignedSongId }) => ({ key: id, file, songId: assignedSongId ?? songId, rehearsalId: rehearsalId ?? selectedRehearsalId, memberId, band, uploadPolicy,
       onProgress: (loaded, total) => patch(id, { status: 'uploading', progress: total ? Math.round(loaded / total * 100) : 0 }),
       onStatus: (status, mediaState) => patch(id, { status, error: mediaState?.error }),
     });
@@ -170,6 +175,7 @@ const FileUploadSession = ({
       </div>}
 
       {staged.length > 0 && <UploadReview files={staged} band={band} parentVisibility={parentVisibility}
+        rehearsals={chooseRehearsal ? rehearsals : undefined}
         songs={songs} onAssignSong={assignSong}
         targetLabel={songs ? `합주 #${rehearsalId}` : memberId ? `개인 연습 기록 #${memberId}` : songId ? `곡 #${songId}${rehearsalId ? ` · 합주 #${rehearsalId}` : ''}` : '갤러리'}
         onExclude={(id) => setStaged((previous) => previous.filter((entry) => entry.id !== id))}

@@ -16,6 +16,9 @@
   border-color: transparent;
 }
 .song-track-heading .track-rehearsal:is(:hover, :focus-visible) { border-color: var(--primary-color); }
+.song-track-heading .track-unlinked { color: var(--color-text-muted); margin-bottom: 6px; }
+.media-rehearsal-edit.workspace-form { gap: 8px; margin-bottom: 10px; }
+.media-rehearsal-edit label, .media-rehearsal-edit select { min-width: 0; width: 100%; }
 .song-media {
   container-type: inline-size;
   margin-top: 20px;

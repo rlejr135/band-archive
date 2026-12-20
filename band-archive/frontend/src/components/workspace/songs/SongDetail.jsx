@@ -42,7 +42,7 @@ const SongDetailContent = ({
   };
   const visibility = song.archive_visibility || song.effective_visibility || song.visibility;
   const upload = isActiveBandMembership(band.membership) &&
-    <BandUploadInput compact band={band} songId={item.id} parentVisibility={item.effective_visibility || item.visibility}
+    <BandUploadInput compact band={band} songId={item.id} rehearsals={item.rehearsals || []} parentVisibility={item.effective_visibility || item.visibility}
       onMediaComplete={refreshAuthoritativeMedia} />;
   return <article className="song-detail">
     <DetailHeader item={song} visibility={visibility} onEdit={onEdit}

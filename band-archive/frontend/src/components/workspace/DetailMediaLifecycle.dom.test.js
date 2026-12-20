@@ -70,10 +70,40 @@ test('song tracks link only to their visible rehearsal or live date', async () =
   ]));
   const view = render(h(MemoryRouter, null, detail('song', api)));
   await view.findByText('Unlinked');
+  assert.equal(view.getAllByText('합주 미연결').length, 1);
+  assert.equal(view.queryByLabelText('미디어 더보기'), null);
   assert.deepEqual(view.getAllByRole('link').map(link => [link.textContent, link.getAttribute('href')]), [
     ['2026.12.12합주', '/bands/alpha/rehearsals?rehearsal=17'],
     ['2026.12.05공연', '/bands/alpha/rehearsals?rehearsal=18'],
   ]);
+});
+
+test('song media keeps its date on conflict and refreshes the saved rehearsal link', async () => {
+  await load();
+  const track = media(3, 'Third', { song_id: 1, can_change_rehearsal: true });
+  const writes = [];
+  const { api, calls } = makeApi(() => page([{ ...track }]), (path, options) => {
+    writes.push([path, options.method, JSON.parse(options.body)]);
+    if (writes.length === 1) throw Object.assign(new Error('private'), { status: 409 });
+    Object.assign(track, { rehearsal_id: 17, rehearsal_date: '2026-12-12', rehearsal_type: 'REGULAR' });
+    return { ...track, media_id: track.id };
+  });
+  const view = render(h(MemoryRouter, null, detail('song', api, 1, {}, false, {
+    rehearsals: [{ id: 17, date: '2026-12-12', title: 'Practice' }],
+  })));
+  fireEvent.click(await view.findByRole('button', { name: '미디어 더보기' }));
+  const save = view.getByRole('button', { name: '합주 연결 저장' });
+  assert.equal(save.disabled, true);
+  fireEvent.change(view.getByLabelText('합주 날짜'), { target: { value: '17' } });
+  fireEvent.click(save);
+  await view.findByText(/연결을 변경할 수 없습니다/);
+  assert.equal(visible(view, '합주 미연결'), true);
+  fireEvent.click(save);
+  const link = await view.findByRole('link');
+  assert.equal(link.getAttribute('href'), '/bands/alpha/rehearsals?rehearsal=17');
+  assert.equal(visible(view, '합주 미연결'), false);
+  assert.deepEqual(writes[1], ['/api/v2/bands/41/media/3/rehearsal', 'PATCH', { rehearsal_id: 17 }]);
+  assert.equal(calls.length, 2);
 });
 
 test('rehearsal cards identify linked songs and share the compact player and permission menus', async () => {

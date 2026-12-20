@@ -28,7 +28,7 @@ const load = async () => {
 after(async () => { await vite?.close(); dom.window.close(); }); afterEach(() => cleanup());
 const transport = { kind: 'web' }; const noop = () => {};
 const controller = (onBatch) => ({ uploadBatch: onBatch, nativePending: [], transport, cancel: noop, cancelByNativeId: noop, subscribeMediaCompletion: () => noop });
-const app = ({ config = policy(), id = 'u1', generation = 0, targetBand = band, source = controller(async () => []), onUpload, parentVisibility = 'PUBLIC' } = {}) => createElement(auth.AuthContext.Provider, { value: { user: { id }, authGeneration: generation, getAccessToken: async () => id, refreshSession: async () => id } }, createElement(service.ServicePolicyContext.Provider, { value: { config, loading: false, retry: noop } }, createElement(upload.UploadContext.Provider, { value: source }, createElement(MemoryRouter, null, createElement(input.default, { band: targetBand, songId: 12, onUpload, parentVisibility })))));
+const app = ({ config = policy(), id = 'u1', generation = 0, targetBand = band, source = controller(async () => []), onUpload, rehearsals, rehearsalId, parentVisibility = 'PUBLIC' } = {}) => createElement(auth.AuthContext.Provider, { value: { user: { id }, authGeneration: generation, getAccessToken: async () => id, refreshSession: async () => id } }, createElement(service.ServicePolicyContext.Provider, { value: { config, loading: false, retry: noop } }, createElement(upload.UploadContext.Provider, { value: source }, createElement(MemoryRouter, null, createElement(input.default, { band: targetBand, songId: 12, onUpload, rehearsals, rehearsalId, parentVisibility })))));
 const choose = (view, files = [file()]) => user.upload(view.container.querySelector('input[type="file"]'), files);
 const confirmRights = async (view) => { await user.click(view.getByLabelText('자동 처리·공개 범위·탈퇴 후 콘텐츠 보존·문의 방법 안내를 확인했습니다.')); await user.click(view.getByLabelText('선택한 파일을 이 범위로 게시·공유할 권한이 있고 필요한 출연자·권리자의 허락을 받았습니다.')); };
 
@@ -81,6 +81,45 @@ test('removing a linked song from a private rehearsal requires public-expansion 
     await user.click(view.getByRole('button', { name: '저장', exact: true })); await waitFor(() => assert.equal(writes.length, 1));
     assert.equal(writes[0].visibility, 'MEMBERS'); assert.deepEqual(writes[0].song_ids, []); assert.deepEqual(writes[0].visibility_confirm, { version: 'u1', confirmed: true });
   } finally { globalThis.fetch = previous; window.confirm = previousConfirm; }
+});
+
+for (const kind of ['web', 'native']) test(`song upload via ${kind} links every file to the chosen session, even for same-day rehearsals`, async () => {
+  await load();
+  const files = [file('one.mp4'), file('two.mp4')];
+  const batches = [];
+  const source = controller(async (batch) => { batches.push(batch); return []; });
+  if (kind === 'native') source.transport = { kind, pickFiles: async () => ({ files }) };
+  const rehearsals = [{ id: 21, date: '2026-03-03', title: '오전' }, { id: 22, date: '2026-03-03', title: '오후' }];
+  const view = render(app({ config: policy(false), source, rehearsals }));
+  if (kind === 'web') await choose(view, files);
+  else await user.click(view.getByRole('button', { name: /파일을 드래그/ }));
+  const select = await view.findByLabelText('모든 파일에 연결할 합주일');
+  const start = view.getByRole('button', { name: '업로드 시작' });
+  assert.equal(start.disabled, true);
+  await user.selectOptions(select, '21');
+  await user.selectOptions(select, '22');
+  await user.click(start);
+  assert.deepEqual(batches[0].items.map(({ options }) => [options.songId, options.rehearsalId]), [[12, 22], [12, 22]]);
+});
+
+test('song upload resets stale dates and supports explicit opt-out while fixed sessions skip the choice', async () => {
+  await load();
+  const ids = [];
+  const source = controller(async ({ items }) => { ids.push(items[0].options.rehearsalId); return []; });
+  const config = policy(false);
+  const rehearsals = [{ id: 21, date: '2026-03-03', title: '오전' }];
+  const view = render(app({ config, source, rehearsals }));
+  await choose(view);
+  await user.selectOptions(view.getByLabelText('모든 파일에 연결할 합주일'), '21');
+  view.rerender(app({ config, source, rehearsals: [{ ...rehearsals[0], id: 22 }] }));
+  assert.equal(view.getByRole('button', { name: '업로드 시작' }).disabled, true);
+  await user.selectOptions(view.getByLabelText('모든 파일에 연결할 합주일'), 'none');
+  await user.click(view.getByRole('button', { name: '업로드 시작' }));
+  view.rerender(app({ config, source, rehearsals, rehearsalId: 21 }));
+  await choose(view);
+  assert.equal(view.queryByLabelText('모든 파일에 연결할 합주일'), null);
+  await user.click(view.getByRole('button', { name: '업로드 시작' }));
+  assert.deepEqual(ids, [undefined, 21]);
 });
 
 test('selecting, excluding and cancelling files cannot start a transfer; disabled rollout keeps the old wire contract', async () => {
