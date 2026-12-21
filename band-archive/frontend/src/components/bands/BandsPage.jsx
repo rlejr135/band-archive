@@ -144,9 +144,23 @@ const BandMembershipCard = ({ band, userId, selected, onOpen, onLeave }) => {
   </li>;
 };
 
+const creationStatus = { pending: '심사 대기 중', active: '승인됨', rejected: '거절됨' };
+
 export const BandsPage = () => {
   const { user } = useAuth();
-  const { activeBands, pendingMemberships, selectedBand, selectBand, loading, error, reload } = useBands();
+  const { activeBands, pendingMemberships, creationRequests = [], selectedBand, selectBand, loading, error, reload } = useBands();
+  const hasPendingRequest = creationRequests.some((request) => request.status === 'pending');
+  const pendingOnEntry = useRef(hasPendingRequest);
+  useEffect(() => {
+    if (!hasPendingRequest) return;
+    const refresh = () => reload({ preserveSelection: true });
+    if (pendingOnEntry.current) {
+      pendingOnEntry.current = false;
+      refresh();
+    }
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [hasPendingRequest, reload]);
   const navigate = useNavigate();
   const location = useLocation();
   const profileHeading = useRef(null);
@@ -197,6 +211,13 @@ export const BandsPage = () => {
           {activeBands.map((band) => <BandMembershipCard key={`${user?.id}:${band.id}`} band={band} userId={user?.id} selected={selectedBand?.id === band.id} onOpen={openBand} onLeave={() => {}} />)}
         </ul>}
         {pendingMemberships.length > 0 && <section className="account-pending" aria-labelledby="pending-bands-heading"><h3 id="pending-bands-heading">가입 대기</h3><ul>{pendingMemberships.map((membership) => <li key={membership.id}><span>{membership.band?.name || '밴드'}{Array.isArray(membership.requested_positions) && membership.requested_positions.length > 0 && <small className="account-pending-positions">요청 포지션: {memberPositionLabels(membership.requested_positions, membership.requested_custom_position).join(' · ') || '미설정'}</small>}</span><span>승인 대기 중</span></li>)}</ul></section>}
+        {!loading && !error && creationRequests.length > 0 && <section className="account-pending account-creation" aria-labelledby="creation-heading">
+          <h3 id="creation-heading">밴드 생성 요청 내역</h3>
+          <ul>{creationRequests.map((request) => <li key={request.id}>
+            <span>{request.name}<small>/bands/{request.slug}</small></span>
+            <span data-status={request.status}>{creationStatus[request.status]}</span>
+          </li>)}</ul>
+        </section>}
         <InviteLinkGuidance />
       </section>
     </main>

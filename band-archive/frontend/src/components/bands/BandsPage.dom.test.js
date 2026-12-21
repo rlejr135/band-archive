@@ -25,6 +25,37 @@ const load = async () => {
 };
 after(async () => { await vite?.close(); dom.window.close(); }); afterEach(() => cleanup());
 
+test('my creation decisions are separate from join requests, refresh on focus and clear on account change', async () => {
+  await load();
+  const previousFetch = globalThis.fetch;
+  let status = 'pending';
+  globalThis.fetch = async (url, options) => {
+    if (String(url).endsWith('/me')) return response({ user: { is_platform_admin: false } });
+    if (options.headers.Authorization === 'Bearer other') return response({ bands: [] });
+    return response({ bands: [], pending_memberships: [{ id: 5, band: { name: '가입할 밴드' } }], creation_requests: [
+      { id: 2, name: '새벽달', slug: 'moon-river', status },
+      { id: 1, name: '이전 신청', slug: 'previous', status: 'rejected' },
+    ] });
+  };
+  const tree = (id) => createElement(auth.AuthContext.Provider, { value: { user: { id }, getAccessToken: async () => id, refreshSession: async () => id } },
+    createElement(bands.BandProvider, null, createElement(MemoryRouter, null, createElement(page.BandsPage))));
+  try {
+    const view = render(tree('applicant'));
+    await view.findByText('심사 대기 중');
+    const history = view.getByRole('region', { name: '밴드 생성 요청 내역' });
+    assert.match(history.textContent, /새벽달.*moon-river.*심사 대기 중.*이전 신청.*거절됨/);
+    assert.doesNotMatch(history.textContent, /가입할 밴드/);
+    assert.ok(view.getByText('가입할 밴드'));
+    status = 'active';
+    fireEvent.focus(window);
+    await view.findByText('승인됨');
+    view.rerender(tree('other'));
+    assert.equal(view.queryByText('밴드 생성 요청 내역'), null);
+    await view.findByText('아직 가입한 밴드가 없습니다');
+    assert.equal(view.queryByText('/bands/moon-river'), null);
+  } finally { globalThis.fetch = previousFetch; }
+});
+
 test('account hub reads memberships once and renders platform review link only from server privilege', async () => {
   await load(); const previousFetch = globalThis.fetch; const calls = [];
   globalThis.fetch = async (url) => { calls.push(String(url)); return String(url).includes('/api/v2/me') ? response({ user: { is_platform_admin: false } }) : response({ bands: [], pending_memberships: [] }); };

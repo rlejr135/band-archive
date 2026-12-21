@@ -25,7 +25,7 @@ const BandStateProvider = ({ children, userId }) => {
   const { getAccessToken, refreshSession } = useAuth();
   const api = useMemo(() => createAuthenticatedApiClient({ getAccessToken, refreshSession }), [getAccessToken, refreshSession]);
   const [state, setState] = useState(() => ({
-    activeBands: [], pendingMemberships: [], bandsLoaded: false, loading: Boolean(userId), error: '',
+    activeBands: [], pendingMemberships: [], creationRequests: [], bandsLoaded: false, loading: Boolean(userId), error: '',
     selectedBandId: userId ? readSelectedId(userId) : null,
     membershipRevisions: {},
   }));
@@ -51,6 +51,7 @@ const BandStateProvider = ({ children, userId }) => {
       if (!current || generation !== requestGeneration.current) return;
       const activeBands = activeBandsOnly(response?.bands);
       const pendingMemberships = Array.isArray(response?.pending_memberships) ? response.pending_memberships : [];
+      const creationRequests = Array.isArray(response?.creation_requests) ? response.creation_requests : [];
       const preserveSelection = preserveSelectionOnReload.current;
       preserveSelectionOnReload.current = false;
       setState((previous) => {
@@ -62,7 +63,7 @@ const BandStateProvider = ({ children, userId }) => {
           membershipRevisions[band.slug] = (membershipRevisions[band.slug] || 0) + 1;
         });
         writeSelectedId(userId, selected?.id ?? null);
-        return { activeBands, pendingMemberships, bandsLoaded: true, loading: false, error: '', selectedBandId: selected?.id ?? null, membershipRevisions };
+        return { activeBands, pendingMemberships, creationRequests, bandsLoaded: true, loading: false, error: '', selectedBandId: selected?.id ?? null, membershipRevisions };
       });
     }).catch(() => {
       if (!current || generation !== requestGeneration.current) return;
@@ -157,6 +158,7 @@ const BandStateProvider = ({ children, userId }) => {
   const value = useMemo(() => ({
     activeBands: state.activeBands,
     pendingMemberships: state.pendingMemberships,
+    creationRequests: state.creationRequests,
     bandsLoaded: state.bandsLoaded,
     loading: state.loading,
     error: state.error,
@@ -167,7 +169,7 @@ const BandStateProvider = ({ children, userId }) => {
     applyBandLeave,
     refreshBandMembership,
     reload,
-  }), [applyBandLeave, clearSelectedBand, refreshBandMembership, reload, selectedBand, selectBand, state.activeBands, state.bandsLoaded, state.error, state.loading, state.membershipRevisions, state.pendingMemberships]);
+  }), [applyBandLeave, clearSelectedBand, refreshBandMembership, reload, selectedBand, selectBand, state.activeBands, state.bandsLoaded, state.creationRequests, state.error, state.loading, state.membershipRevisions, state.pendingMemberships]);
   return <BandContext.Provider value={value}>{children}</BandContext.Provider>;
 };
 

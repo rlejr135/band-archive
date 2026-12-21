@@ -97,6 +97,7 @@ export const BandCreationRequestPage = () => {
 };
 
 const BandCreationRequestContent = () => {
+  const { reload } = useBands();
   const api = useApi(); const guard = useRef(createSubmissionGuard()).current;
   const [busy, setBusy] = useState(false); const [result, setResult] = useState(null); const [error, setError] = useState('');
   const [name, setName] = useState(''); const [slug, setSlug] = useState(''); const [description, setDescription] = useState('');
@@ -135,6 +136,7 @@ const BandCreationRequestContent = () => {
       if (!request?.name || !request.status) throw new Error('Invalid creation request response');
       const unsaved = created === false && (name.trim() !== request.name || description.trim() !== (request.description ?? ''));
       setResult({ ...request, unsaved });
+      reload({ preserveSelection: true });
     }
     catch (failure) {
       if (alive.current && !controller.signal.aborted) {
