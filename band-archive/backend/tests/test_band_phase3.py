@@ -147,6 +147,32 @@ def test_band_creation_request_review_allows_active_verified_platform_admin(band
                         json={'action': 'approve'}).status_code == 200
 
 
+def test_my_bands_lists_only_own_creation_decisions_and_pending_requests_newest_first(band_app):
+    client = band_app.test_client()
+    _approve_band(client)
+    path = '/api/v2/band-creation-requests'
+    owner = _headers('owner-id')
+    draft = {'name': 'Draft', 'slug': 'draft', 'description': 'Private draft'}
+    assert client.post(path, headers=owner, json=draft).status_code == 201
+    assert client.patch('/api/v2/platform/band-creation-requests/2', headers=_headers('admin-id'),
+                        json={'action': 'reject', 'review_note': 'Internal note'}).status_code == 200
+    assert client.post(path, headers=owner, json=draft).status_code == 201
+    assert client.post(path, headers=_headers('other-id'), json=draft).status_code == 201
+
+    response = client.get('/api/v2/bands', headers=owner)
+    assert response.headers['Cache-Control'] == 'private, no-store'
+    assert 'Authorization' in response.vary
+    body = response.get_json()
+    assert body['creation_requests'] == [
+        {'id': 3, 'name': 'Draft', 'slug': 'draft', 'status': 'pending'},
+        {'id': 2, 'name': 'Draft', 'slug': 'draft', 'status': 'rejected'},
+        {'id': 1, 'name': 'The Archive', 'slug': 'the-archive', 'status': 'active'},
+    ]
+    assert [band['slug'] for band in body['bands']] == ['the-archive']
+    assert body['pending_memberships'] == []
+    assert client.get('/api/v2/bands', headers=_headers('admin-id')).get_json()['creation_requests'] == []
+
+
 def test_my_bands_exposes_only_callers_pending_requests_without_private_account_data(band_app):
     client = band_app.test_client()
     with band_app.app_context():

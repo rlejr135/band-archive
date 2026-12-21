@@ -27,8 +27,8 @@ bands_bp = Blueprint('bands', __name__, url_prefix='/api/v2')
 
 
 @bands_bp.after_request
-def private_removal_response(response):
-    if request.endpoint in {'bands.remove_band_member', 'bands.platform_membership_roster'}:
+def private_band_response(response):
+    if request.endpoint in {'bands.my_bands', 'bands.remove_band_member', 'bands.platform_membership_roster'}:
         response.headers['Cache-Control'] = 'private, no-store'
         response.vary.add('Authorization')
     return response
@@ -85,8 +85,12 @@ def my_bands():
     # member's lifecycle information is disclosed.
     pending = BandMembership.query.filter_by(user_id=user.id, status='pending').join(Band).filter(
         Band.deleted_at.is_(None)).order_by(Band.name, Band.id).all()
+    creations = BandCreationRequest.query.filter_by(requested_by_user_id=user.id).with_entities(
+        BandCreationRequest.id, BandCreationRequest.name, BandCreationRequest.slug, BandCreationRequest.status,
+    ).order_by(BandCreationRequest.created_at.desc(), BandCreationRequest.id.desc()).all()
     return jsonify({
         'bands': [band_dict(item.band, user) for item in memberships],
+        'creation_requests': [item._asdict() for item in creations],
         'pending_memberships': [{
             'id': item.id,
             'band': {
