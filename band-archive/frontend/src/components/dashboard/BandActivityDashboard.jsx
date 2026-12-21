@@ -46,53 +46,45 @@ const statusRows = [
   ['Other', '기타'],
 ];
 
-const storageUnits = [[1024 ** 4, 'TiB'], [1024 ** 3, 'GiB'], [1024 ** 2, 'MiB'], [1024, 'KiB']];
-const storageNumber = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 });
-const formatStorageBytes = (bytes) => {
-  const [size, unit] = storageUnits.find(([size]) => bytes >= size) || [1, 'B'];
-  return `${storageNumber.format(bytes / size)} ${unit}`;
-};
-
-const BandStorageSummary = ({ storage }) => {
-  const { used_bytes: used, reserved_bytes: reserved = 0, quota_bytes: quota } = storage || {};
-  if (![used, reserved, quota].every(Number.isSafeInteger) || used < 0 || reserved < 0 || quota <= 0) return null;
-  const occupied = used + reserved;
-  if (!Number.isSafeInteger(occupied)) return null;
-  const overLimit = occupied > quota;
-  const occupiedLabel = formatStorageBytes(occupied);
-  const quotaLabel = formatStorageBytes(quota);
-  return <section className={`activity-card activity-storage${overLimit ? ' activity-storage-over-limit' : ''}`} aria-labelledby="activity-storage-title">
-    <div className="activity-card-heading">
-      <h2 id="activity-storage-title">밴드 저장 공간</h2>
-      <strong className="activity-storage-amount">{occupiedLabel} / {quotaLabel}</strong>
-    </div>
-    <meter min={0} max={quota} value={Math.min(occupied, quota)} aria-label="밴드 저장 공간 사용량" aria-valuetext={`${quotaLabel} 중 ${occupiedLabel} 사용`} />
-    {reserved > 0 && <p className="activity-muted">업로드 예약 {formatStorageBytes(reserved)} 포함</p>}
-    {overLimit && <p className="activity-storage-warning">저장 공간 한도를 초과했습니다.</p>}
-  </section>;
-};
-
 const songHref = (band, song) => bandUiPaths.song(band.slug, song?.id);
 const rehearsalHref = (band, rehearsal) => bandUiPaths.rehearsal(band.slug, rehearsal?.id);
 
-const RehearsalSummary = ({ band, rehearsal, compact = false, children }) => {
+const RehearsalSummary = ({ band, rehearsal, compact = false, showSongs = true, children }) => {
   const href = rehearsalHref(band, rehearsal);
   const hasValidRange = parseIsoDate(rehearsal.start_date) && parseIsoDate(rehearsal.end_date) && rehearsal.start_date <= rehearsal.end_date;
   const start = hasValidRange ? rehearsal.start_date : rehearsal.date;
   const end = hasValidRange ? rehearsal.end_date : null;
   const dateLabel = hasValidRange && start !== end ? `${displayDate(start)} ~ ${displayDate(end)}` : displayDate(start);
+  const date = parseIsoDate(start);
+  const title = <>
+    <strong>{href ? <Link to={href}>{rehearsal.title || '합주'}</Link> : rehearsal.title || '합주'}</strong>
+    <RehearsalTypeBadge type={rehearsal.rehearsal_type} />
+  </>;
+  const songs = showSongs && Array.isArray(rehearsal.songs) ? rehearsal.songs : [];
   return <article className={compact ? 'activity-rehearsal activity-rehearsal-compact' : 'activity-rehearsal'}>
-    <div className="activity-rehearsal-heading">
-      <strong>{href ? <Link to={href}>{rehearsal.title || '합주'}</Link> : rehearsal.title || '합주'}</strong>
-      <RehearsalTypeBadge type={rehearsal.rehearsal_type} />
-      <span>{dateLabel}{rehearsal.time ? ` · ${rehearsal.time}` : ''}</span>
-    </div>
-    {rehearsal.location && <span className="activity-muted">{rehearsal.location}</span>}
-    {Array.isArray(rehearsal.songs) && rehearsal.songs.length > 0 && <div className="activity-rehearsal-songs">
-      {rehearsal.songs.map((song) => {
+    {compact ? <div className="activity-rehearsal-overview">
+      {date && <time className="activity-date-tile" dateTime={start}>
+        <span>{date.getMonth() + 1}월</span><b>{date.getDate()}</b><span>{date.toLocaleDateString('ko-KR', { weekday: 'long' })}</span>
+      </time>}
+      <div className="activity-rehearsal-info">
+        {title}
+        <div className={date && (!end || start === end) ? 'activity-date-label' : 'activity-date-range'}>{dateLabel}</div>
+        {rehearsal.time && <div className="activity-time"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9" /><path d="M12 6v6l4 2" /></svg> {rehearsal.time}</div>}
+        {rehearsal.location && <div className="activity-location"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="3" /></svg> {rehearsal.location}</div>}
+      </div>
+    </div> : <>
+      <div className="activity-rehearsal-heading">
+        {title}
+        <span>{dateLabel}{rehearsal.time ? ` · ${rehearsal.time}` : ''}</span>
+      </div>
+      {rehearsal.location && <span className="activity-muted">{rehearsal.location}</span>}
+    </>}
+    {songs.length > 0 && <div className="activity-rehearsal-songs">
+      {compact && <strong>합주곡 {!rehearsal.has_more_songs && <span>{songs.length}</span>}</strong>}
+      <ol>{songs.map((song) => {
         const songLink = songHref(band, song);
-        return songLink ? <Link key={song.id} to={songLink}>{song.title || '곡'}</Link> : <span key={song.id || song.title}>{song.title || '곡'}</span>;
-      })}
+        return <li key={song.id || song.title}>{songLink ? <Link to={songLink}>{song.title || '곡'}</Link> : song.title || '곡'}</li>;
+      })}</ol>
       {rehearsal.has_more_songs && href && <Link className="activity-muted" to={href}>나머지 곡 보기</Link>}
     </div>}
     {children}
@@ -178,7 +170,7 @@ const DashboardImage = ({ image, kind, workspaceKey, month, failedUrls, onError 
   const key = imageKey(workspaceKey, month, kind, image?.id ?? 'unknown');
   const url = image?.url;
   if (!url || failedUrls[key] === url) {
-    return <div className={`activity-image-placeholder ${kind === 'featured' ? 'activity-image-placeholder-featured' : ''}`} role="img" aria-label={kind === 'featured' ? '대표 사진을 표시할 수 없습니다' : '사진을 표시할 수 없습니다'}>사진 없음</div>;
+    return <div className={`activity-image-placeholder ${kind === 'featured' ? 'activity-image-placeholder-featured' : ''}`} role="img" aria-label={kind === 'featured' ? '대표 사진을 표시할 수 없습니다' : '사진을 표시할 수 없습니다'}>{kind === 'featured' ? '♫' : '사진 없음'}</div>;
   }
   return <img src={url} alt={kind === 'featured' ? '대표 갤러리 사진' : image.alt_text || image.filename || '밴드 갤러리 사진'} onError={() => onError(kind, image)} />;
 };
@@ -300,7 +292,7 @@ const BandActivityDashboard = ({ band, api, workspaceKey }) => {
   const tileContent = ({ date, view }) => {
     if (view !== 'month') return null;
     const rows = rehearsalsForDate(monthItems, dateKey(date));
-    return rows.length ? <span className="activity-calendar-dot" aria-label={`${rows.length}개 합주: ${rows.map((row) => rehearsalTypeLabel(row.rehearsal_type)).join(', ')}`} /> : null;
+    return rows.length ? <span className="activity-calendar-dot" data-label={rows[0].title || '합주'} aria-label={`${rows.length}개 합주: ${rows.map((row) => rehearsalTypeLabel(row.rehearsal_type)).join(', ')}`} /> : null;
   };
 
   const practiceSongs = Array.isArray(dashboard?.practice_songs) ? dashboard.practice_songs.slice(0, 5) : [];
@@ -317,35 +309,23 @@ const BandActivityDashboard = ({ band, api, workspaceKey }) => {
   }
 
   return <section className="workspace-page band-activity-dashboard" aria-labelledby="band-dashboard-title">
-    <header className="activity-header"><div><h1 id="band-dashboard-title">{band.name}</h1><p className="workspace-description">{band.description || '밴드의 곡과 합주 기록을 한곳에서 확인하세요.'}</p></div><Link className="secondary-btn activity-action activity-all-songs" to={`/bands/${encodeURIComponent(band.slug)}/songs`}>전체 곡 보기</Link></header>
-
-    {isActiveBandMembership(band.membership) && <BandStorageSummary storage={dashboard?.storage} />}
-
-    <section className="activity-card activity-featured" aria-labelledby="activity-featured-title">
-      <div className="activity-card-heading"><h2 id="activity-featured-title">대표 사진</h2><Link className="secondary-btn activity-action" to={`/bands/${encodeURIComponent(band.slug)}/gallery`}>갤러리</Link></div>
-      {dashboard?.featured_gallery ? <DashboardImage image={dashboard.featured_gallery} kind="featured" workspaceKey={workspaceKey} month={imageMonth} failedUrls={failedUrls} onError={handleImageError} /> : <div className="activity-image-placeholder activity-image-placeholder-featured" role="img" aria-label="등록된 대표 사진이 없습니다">대표 사진이 없습니다</div>}
-    </section>
-
-    <div className="activity-stats" aria-label="밴드 통계">
-      <div className="activity-stat"><strong>{Number(stats.total_songs) || 0}</strong><span>전체 곡</span></div>
-      <div className="activity-stat"><strong>{Number(stats.total_rehearsals) || 0}</strong><span>전체 합주</span></div>
-      <div className="activity-stat activity-status-stat"><span className="activity-status-heading">곡 상태</span><div className="activity-status-list">{statusRows.map(([status, label]) => <span className={`activity-status activity-status-${status.toLowerCase()}`} key={status}><span>{label}</span><strong>{Number(statusCounts[status]) || 0}</strong></span>)}</div></div>
-    </div>
-
-    <AnnouncementCard announcement={dashboard?.announcement} api={api} bandId={band.id} workspaceKey={workspaceKey} />
+    <header className="activity-header">
+      <Link className="secondary-btn activity-action activity-featured" aria-label="갤러리" to={`/bands/${encodeURIComponent(band.slug)}/gallery`}>
+        {dashboard?.featured_gallery
+          ? <DashboardImage image={dashboard.featured_gallery} kind="featured" workspaceKey={workspaceKey} month={imageMonth} failedUrls={failedUrls} onError={handleImageError} />
+          : <span className="activity-image-placeholder-featured" aria-hidden="true">♫</span>}
+      </Link>
+      <div className="activity-profile">
+        <h1 id="band-dashboard-title">{band.name}</h1>
+        <p className="workspace-description">{band.description || '밴드의 곡과 합주 기록을 한곳에서 확인하세요.'}</p>
+      </div>
+      <Link className="primary-btn activity-action activity-all-songs" to={`/bands/${encodeURIComponent(band.slug)}/songs`}>전체 곡 보기</Link>
+    </header>
 
     <div className="activity-main-grid">
-      <section className="activity-card activity-practice" aria-labelledby="activity-practice-title">
-        <div className="activity-card-heading"><h2 id="activity-practice-title">연습할 곡</h2><Link className="secondary-btn activity-action" to={`/bands/${encodeURIComponent(band.slug)}/songs`}>전체 목록</Link></div>
-        {practiceSongs.length ? <ol className="activity-practice-list">{practiceSongs.map((song) => {
-          const href = songHref(band, song);
-          return <li key={song.id}>{href ? <Link to={href}><strong>{song.title || '제목 없음'}</strong><span>{song.artist || '아티스트 정보 없음'}</span></Link> : <div><strong>{song.title || '제목 없음'}</strong><span>{song.artist || '아티스트 정보 없음'}</span></div>}</li>;
-        })}</ol> : <p className="activity-muted">현재 연습 중인 곡이 없습니다.</p>}
-      </section>
-
       <section className="activity-card activity-upcoming" aria-labelledby="activity-upcoming-title">
         <div className="activity-card-heading"><h2 id="activity-upcoming-title">다가오는 합주</h2><div className="activity-card-actions">{upcoming.length > 0 && activeAvailabilityMember(band) && <Link className="secondary-btn activity-action" to={`/bands/${encodeURIComponent(band.slug)}/availability`}>일정 조율하기</Link>}<Link className="secondary-btn activity-action" to={`/bands/${encodeURIComponent(band.slug)}/rehearsals`}>전체 일정</Link></div></div>
-        {upcoming.length ? <div className="activity-rehearsal-list">{upcoming.map((rehearsal) => <RehearsalSummary key={rehearsal.id} band={band} rehearsal={rehearsal} compact />)}</div> : <div className="activity-upcoming-empty"><p className="activity-muted">예정된 합주가 없습니다.</p>{activeAvailabilityMember(band) && <Link className="primary-btn activity-action activity-schedule-cta" to={`/bands/${encodeURIComponent(band.slug)}/availability`}>일정 조율하기</Link>}</div>}
+        {upcoming.length ? <div className="activity-rehearsal-list">{upcoming.map((rehearsal, index) => <RehearsalSummary key={rehearsal.id} band={band} rehearsal={rehearsal} compact showSongs={index === 0} />)}</div> : <div className="activity-upcoming-empty"><p className="activity-muted">예정된 합주가 없습니다.</p>{activeAvailabilityMember(band) && <Link className="primary-btn activity-action activity-schedule-cta" to={`/bands/${encodeURIComponent(band.slug)}/availability`}>일정 조율하기</Link>}</div>}
       </section>
 
       <section className="activity-card activity-calendar-card" aria-labelledby="activity-calendar-title">
@@ -375,6 +355,25 @@ const BandActivityDashboard = ({ band, api, workspaceKey }) => {
         </div>
         {state.pageError && <div className="activity-inline-error" role="alert"><span>{state.pageError}</span><button type="button" className="secondary-btn activity-action" onClick={() => requestPage({ targetMonth: month, offset: pagination.next_offset ?? loadedCount, mode: 'append' })}>다시 시도</button></div>}
         {pagination.has_more && <button type="button" className="secondary-btn activity-action activity-load-more" disabled={state.pageLoading} onClick={() => requestPage({ targetMonth: month, offset: pagination.next_offset ?? loadedCount, mode: 'append' })}>{state.pageLoading ? '합주를 불러오는 중…' : `이 달 합주 더 불러오기 (${loadedCount}/${totalMonthItems})`}</button>}
+      </section>
+
+    </div>
+
+    <div className="activity-stats" aria-label="밴드 통계">
+      <div className="activity-stat"><strong>{Number(stats.total_songs) || 0}</strong><span>전체 곡</span></div>
+      <div className="activity-stat"><strong>{Number(stats.total_rehearsals) || 0}</strong><span>전체 합주</span></div>
+      <div className="activity-stat activity-status-stat"><span className="activity-status-heading">곡 상태</span><div className="activity-status-list">{statusRows.map(([status, label]) => <span className={`activity-status activity-status-${status.toLowerCase()}`} key={status}><span>{label}</span><strong>{Number(statusCounts[status]) || 0}</strong></span>)}</div></div>
+    </div>
+
+    <AnnouncementCard announcement={dashboard?.announcement} api={api} bandId={band.id} workspaceKey={workspaceKey} />
+
+    <div className="activity-secondary-grid">
+      <section className="activity-card activity-practice" aria-labelledby="activity-practice-title">
+        <div className="activity-card-heading"><h2 id="activity-practice-title">연습할 곡</h2><Link className="secondary-btn activity-action" to={`/bands/${encodeURIComponent(band.slug)}/songs`}>전체 목록</Link></div>
+        {practiceSongs.length ? <ol className="activity-practice-list">{practiceSongs.map((song) => {
+          const href = songHref(band, song);
+          return <li key={song.id}>{href ? <Link to={href}><strong>{song.title || '제목 없음'}</strong><span>{song.artist || '아티스트 정보 없음'}</span></Link> : <div><strong>{song.title || '제목 없음'}</strong><span>{song.artist || '아티스트 정보 없음'}</span></div>}</li>;
+        })}</ol> : <p className="activity-muted">현재 연습 중인 곡이 없습니다.</p>}
       </section>
 
       <section className="activity-card activity-gallery" aria-labelledby="activity-gallery-title">

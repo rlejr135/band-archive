@@ -101,7 +101,9 @@ test('activity dashboard loads one scoped v2 bundle and bounds each summary sect
     assert.equal(view.container.querySelectorAll('.activity-practice-list li').length, 5);
     assert.equal(view.container.querySelectorAll('.activity-upcoming .activity-rehearsal').length, 3);
     assert.equal(view.container.querySelectorAll('.activity-gallery-grid img').length, 4);
-    assert.ok(view.container.querySelector('.activity-featured').compareDocumentPosition(view.container.querySelector('.activity-stats')) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
+    assert.ok(view.container.querySelector('.activity-header .activity-featured img'));
+    assert.ok(view.container.querySelector('.activity-header + .activity-main-grid > .activity-upcoming:first-child + .activity-calendar-card'));
+    assert.equal(view.container.querySelector('.activity-calendar-dot').dataset.label, '월간 합주');
     assert.equal(view.getByRole('link', { name: /연습곡 1/ }).getAttribute('href'), '/bands/activity-band/songs?song=501');
     const dashboardCalls = calls.filter(({ url }) => url.includes('/dashboard?'));
     assert.equal(dashboardCalls.length, 1);
@@ -112,7 +114,7 @@ test('activity dashboard loads one scoped v2 bundle and bounds each summary sect
   } finally { globalThis.fetch = previousFetch; }
 });
 
-test('dashboard shows shared band storage with reserved uploads and the binary quota for active members', async () => {
+test('dashboard hides storage including reserved uploads and over-quota data for active members', async () => {
   await load();
   const previousFetch = globalThis.fetch;
   const requests = [];
@@ -129,27 +131,21 @@ test('dashboard shows shared band storage with reserved uploads and the binary q
   try {
     const authValue = { ...visitor, user: { id: 'account-a' }, getAccessToken: async () => 'synthetic-token' };
     const view = render(createElement(ReadOnlyApp, { entry: '/bands/storage-band', authValue }));
-    await view.findByRole('region', { name: '밴드 저장 공간' });
-    assert.ok(view.getByText('1.5 GiB / 20 GiB'));
-    assert.ok(view.getByText('업로드 예약 256 MiB 포함'));
-    const usage = view.getByRole('meter', { name: '밴드 저장 공간 사용량' });
-    assert.equal(usage.value, 1.5 * gib);
-    assert.equal(usage.max, 20 * gib);
-    assert.equal(usage.getAttribute('aria-valuetext'), '20 GiB 중 1.5 GiB 사용');
+    await view.findByText('이번 달 공지입니다.');
+    assert.equal(view.queryByRole('meter'), null);
+    assert.equal(view.queryByText(/업로드 예약|GiB/), null);
     assert.equal(requests.filter((path) => path.includes('/dashboard?')).length, 1);
     view.unmount();
 
     storage = { used_bytes: 32.25 * gib, reserved_bytes: 0, quota_bytes: 30 * gib };
     const exceeded = render(createElement(ReadOnlyApp, { entry: '/bands/storage-band', authValue }));
-    await exceeded.findByText('32.3 GiB / 30 GiB');
-    assert.ok(exceeded.getByText('저장 공간 한도를 초과했습니다.'));
-    const fullUsage = exceeded.getByRole('meter', { name: '밴드 저장 공간 사용량' });
-    assert.equal(fullUsage.value, fullUsage.max);
-    assert.equal(fullUsage.getAttribute('aria-valuetext'), '30 GiB 중 32.3 GiB 사용');
+    await exceeded.findByText('이번 달 공지입니다.');
+    assert.equal(exceeded.queryByRole('meter'), null);
+    assert.equal(exceeded.queryByText(/한도를 초과|GiB/), null);
   } finally { globalThis.fetch = previousFetch; }
 });
 
-test('dashboard distinguishes empty storage from missing data and keeps storage private for inactive memberships', async () => {
+test('dashboard hides empty and missing storage regardless of membership', async () => {
   await load();
   const previousFetch = globalThis.fetch;
   const emptyStorage = { used_bytes: 0, reserved_bytes: 0, quota_bytes: 20 * 1024 ** 3 };
@@ -159,22 +155,18 @@ test('dashboard distinguishes empty storage from missing data and keeps storage 
     ? response({ band: { id: 401, slug: 'storage-band', name: '저장 공간 밴드', membership } })
     : response({ dashboard: dashboardData(monthForTest(), { storage }) });
   try {
-    for (const [currentMembership, currentStorage, shown] of [
-      [{ status: 'active' }, emptyStorage, true],
-      [{ status: 'active' }, undefined, false],
-      [{ status: 'active' }, { ...emptyStorage, quota_bytes: 0 }, false],
-      [{ status: 'pending' }, emptyStorage, false],
-      [null, emptyStorage, false],
+    for (const [currentMembership, currentStorage] of [
+      [{ status: 'active' }, emptyStorage],
+      [{ status: 'active' }, undefined],
+      [{ status: 'active' }, { ...emptyStorage, quota_bytes: 0 }],
+      [{ status: 'pending' }, emptyStorage],
+      [null, emptyStorage],
     ]) {
       membership = currentMembership;
       storage = currentStorage;
       const view = render(createElement(ReadOnlyApp, { entry: '/bands/storage-band' }));
       await view.findByText('이번 달 공지입니다.');
-      assert.equal(view.queryByRole('region', { name: '밴드 저장 공간' }) !== null, shown);
-      if (shown) {
-        assert.ok(view.getByText('0 B / 20 GiB'));
-        assert.equal(view.queryByText(/업로드 예약/) === null, true);
-      }
+      assert.equal(view.queryByRole('region', { name: '밴드 저장 공간' }), null);
       view.unmount();
     }
   } finally { globalThis.fetch = previousFetch; }
@@ -197,10 +189,10 @@ test('dashboard section actions share button styling and keep member-only schedu
       ['일정 조율하기', 'availability'], ['전체 일정', 'rehearsals'], ['사진 더 보기', 'gallery'],
     ];
     for (const [name, path] of actions) {
-      const namedLink = [...view.container.querySelectorAll('.band-activity-dashboard a')].find((entry) => entry.textContent === name);
+      const namedLink = [...view.container.querySelectorAll('.band-activity-dashboard a')].find((entry) => (entry.getAttribute('aria-label') || entry.textContent) === name);
       assert.ok(namedLink);
       assert.equal(namedLink?.getAttribute('href'), `/bands/action-band/${path}`);
-      assert.ok(namedLink.classList.contains('secondary-btn'));
+      assert.ok(namedLink.classList.contains(name === '전체 곡 보기' ? 'primary-btn' : 'secondary-btn'));
       assert.ok(namedLink.classList.contains('activity-action'));
     }
     const scheduleGroup = view.container.querySelector('.activity-upcoming .activity-card-actions');

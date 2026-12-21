@@ -301,7 +301,10 @@ test('dashboard does not expose role-management UI or issue legacy list reads', 
   try {
     const member = { user: { id: 'owner' }, getAccessToken: async () => 'token', refreshSession: async () => 'token', signOut: async () => {} };
     const view = render(createElement(ReadOnlyApp, { entry: '/bands/owner-band', authValue: member }));
-    await view.findByText('대표 사진이 없습니다');
+    await view.findByText('예정된 합주가 없습니다.');
+    const fallback = view.container.querySelector('.activity-featured .activity-image-placeholder-featured');
+    assert.equal(fallback?.textContent, '♫');
+    assert.equal(fallback.closest('a').getAttribute('href'), '/bands/owner-band/gallery');
     assert.equal(view.queryByText('현재 접근 권한'), null);
     assert.equal(view.queryByText('소유자'), null);
     view.unmount();

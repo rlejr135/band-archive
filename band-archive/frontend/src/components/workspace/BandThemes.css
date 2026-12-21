@@ -29,13 +29,6 @@
   font-family: var(--display);
 }
 
-.band-workspace[data-band-theme] .activity-header {
-  padding: clamp(16px, 4vw, 32px);
-  border: 1px solid var(--color-border);
-  border-radius: var(--hero-radius);
-  background: var(--hero-ground);
-}
-
 .band-introduction-shell[data-band-theme] .band-introduction-photo-fallback,
 .band-workspace[data-band-theme] .activity-image-placeholder-featured {
   color: var(--art-ink);
