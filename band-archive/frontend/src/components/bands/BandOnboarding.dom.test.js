@@ -638,6 +638,37 @@ test('late profile save failure from account A cannot paint an error into accoun
   } finally { globalThis.fetch = previous; }
 });
 
+test('cleared announcement offers creation immediately and after reopening management', async () => {
+  await load();
+  const previous = globalThis.fetch; const previousConfirm = window.confirm;
+  window.confirm = () => true;
+  const announcement = { id: 1, content: '이전 공지', visibility: 'MEMBERS', can_manage: true, can_delete: true };
+  globalThis.fetch = async (url, options = {}) => {
+    const path = String(url);
+    if (path.endsWith('/by-slug/notice')) return response({ band: { id: 1, slug: 'notice', name: '공지 밴드', can_manage: true, membership: { role: 'owner' }, permissions: { can_manage_members: true, can_manage_invites: true } } });
+    if (path.endsWith('/memberships')) return response({ memberships: [] });
+    if (path.includes('/invite-links')) return response({ invite_links: [] });
+    if (!path.endsWith('/announcement')) throw new Error(`unexpected ${path}`);
+    if (options.method === 'DELETE') { announcement.content = ''; return response({ deleted: true }); }
+    if (options.method === 'PUT') announcement.content = JSON.parse(options.body).content;
+    return response({ announcement: { ...announcement } });
+  };
+  try {
+    const open = () => render(createElement(App, { entry: '/bands/notice/manage', manage: true }));
+    const view = open();
+    await user.click(await view.findByRole('button', { name: '삭제' }));
+    await view.findByRole('button', { name: '공지 작성' });
+    assert.equal(view.queryByRole('button', { name: '삭제' }), null);
+    view.unmount();
+    const reopened = open();
+    await user.click(await reopened.findByRole('button', { name: '공지 작성' }));
+    await user.type(reopened.getByLabelText('공지 내용'), '새 공지');
+    await user.click(reopened.getByRole('button', { name: '저장' }));
+    await reopened.findByText('새 공지');
+    assert.ok(reopened.getByRole('button', { name: '공지 수정' }));
+  } finally { globalThis.fetch = previous; window.confirm = previousConfirm; }
+});
+
 test('manager edits announcement visibility repeatedly and pages the featured photo picker', async () => {
   await load(); const previous = globalThis.fetch; const announcementWrites = []; const featuredWrites = []; const galleryOffsets = []; let galleryReads = 0;
   globalThis.fetch = async (url, options = {}) => {
