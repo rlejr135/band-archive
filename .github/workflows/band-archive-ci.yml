@@ -1,0 +1,72 @@
+name: Band Archive CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: band-archive/frontend
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: band-archive/frontend
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+        env:
+          ANYTHING_ISOLATED_TEST: '1'
+      - run: npm run build
+      - name: Check production assets
+        run: |
+          test -s dist/index.html
+          entry=$(grep -oE '/assets/index-[A-Za-z0-9_-]+\.js' dist/index.html)
+          test -s "dist$entry"
+
+  backend:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: band-archive/backend
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: band-archive/backend
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - name: Provide PostgreSQL 17 binaries for the isolated test clusters
+        run: |
+          $fixture = New-Item -ItemType Directory -Path tools/.state/postgresql117 -Force
+          $pg = New-Item -ItemType Junction -Path "$fixture/pgsql" -Target $env:PGROOT
+          foreach ($tool in 'postgres', 'initdb') {
+            $version = & "$pg/bin/$tool.exe" --version
+            if ($LASTEXITCODE -ne 0 -or $version -notmatch '\b17\.') {
+              throw "PostgreSQL 17 required for $tool"
+            }
+            Write-Output $version
+          }
+      - run: python -m pytest -q
+        env:
+          RUN_PRIVATE_PG_INTEGRATION: '1'
+          ANYTHING_ISOLATED_TEST: '1'
+          AWS_EC2_METADATA_DISABLED: 'true'
+          PYTHONUTF8: '1'

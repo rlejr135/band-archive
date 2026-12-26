@@ -468,6 +468,8 @@ migration_runner → migration_bootstrap + migrations + db
 
 기존 자료의 시점 차이: 루트 `README.md:9`, `:62`, `:65`에는 Fly SQLite·공통 인증 부재·migration 구축 필요라는 과거 설명이 남아 있다. `backend/requirements.txt`의 psycopg 용도 주석에도 과거 단계의 정보가 있다. 현재 구조는 `app.py`, `auth_service.py`, `startup_guard.py`, `migration_runner.py`의 실제 동작을 기준으로 읽는다. README·운영 문서·의존성 파일은 수정하지 않았다. `DOMAIN_GLOSSARY.md`와 이 지도의 현재 서비스 경로는 실제 소스와 대조했으며 DB/API·역할 이름의 호환성을 유지한다.
 
-앱 내부 `.github/workflows/deploy.yml`은 Node20/GitHub Pages 절차를 포함하지만 현행 FE는 Node>=22.12를 요구하며 저장소 루트에는 `.github`가 없다. `k3s/`에도 placeholder·SQLite PVC가 남아 있다. 이를 과거/초안 자료와 구분하며 이번에 확인한 운영 orchestration으로 취급하지 않는다.
+저장소 루트의 `.github/workflows/band-archive-ci.yml`은 master push·PR 및 수동 실행 시 프런트엔드 린트·테스트·빌드와 백엔드 PostgreSQL 17 통합 테스트를 포함한 pytest 전체를 검증한다. 배포 작업은 포함하지 않는다. Cloudflare Pages의 Git 연동은 독립적으로 동작하므로 CI 성공이 자동 배포의 선행 조건이 되지는 않는다.
+
+앱 내부 `.github/workflows/deploy.yml`은 과거 Node20/GitHub Pages 절차를 담고 있다. `k3s/`에도 placeholder·SQLite PVC가 남아 있다. 이 자료를 현행 운영 배포 설정으로 취급하지 않는다.
 
 Architect Agent에게는 이 문서와 `DOMAIN_GLOSSARY.md`, 루트 `AGENTS.md`를 함께 제공한다. 이 지도에서 필요한 구현·테스트를 선택해 깊이 읽고 실행 환경을 별도로 확인한다. 이 문서 자체는 코드·DB·R2·권한·인프라 변경을 승인하지 않는다.
