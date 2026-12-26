@@ -41,3 +41,5 @@ docs/
 skills/
 .pytest-tmp/
 .venv-test/
+/.gradle-native-tests/
+/frontend/.state/

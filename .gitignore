@@ -1,0 +1,15 @@
+/.state/
+/node_modules/
+/.pnpm-store/
+/__pycache__/
+
+# Local validation reports and captured output
+.pytest-*.xml
+.pytest-*.stdout.txt
+.pytest-*.stderr.txt
+.pytest-*-collected.txt
+.codex-*.stdout.log
+.codex-*.stderr.log
+.codex_preflight_stdout.txt
+.codex_preflight_stderr.txt
+/backend-proof-work/*/postgres.log
