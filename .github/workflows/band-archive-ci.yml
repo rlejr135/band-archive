@@ -38,13 +38,21 @@ jobs:
           test -s "dist$entry"
 
   backend:
-    runs-on: windows-2025
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     defaults:
       run:
         working-directory: band-archive/backend
-        shell: pwsh
     steps:
+      - name: Install PostgreSQL 17 on the disposable runner
+        run: |
+          sudo apt-get update
+          if ! apt-cache show postgresql-17 >/dev/null 2>&1; then
+            sudo apt-get install -y postgresql-common
+            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          fi
+          sudo apt-get install -y --no-install-recommends postgresql-17
+        working-directory: ${{ runner.temp }}
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -55,15 +63,14 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - name: Provide PostgreSQL 17 binaries for the isolated test clusters
         run: |
-          $fixture = New-Item -ItemType Directory -Path tools/.state/postgresql117 -Force
-          $pg = New-Item -ItemType Junction -Path "$fixture/pgsql" -Target $env:PGROOT
-          foreach ($tool in 'postgres', 'initdb') {
-            $version = & "$pg/bin/$tool.exe" --version
-            if ($LASTEXITCODE -ne 0 -or $version -notmatch '\b17\.') {
-              throw "PostgreSQL 17 required for $tool"
-            }
-            Write-Output $version
-          }
+          # Both fixtures use Windows filenames. Keep their cluster isolation
+          # and test code intact while running the native tools as a non-root user.
+          fixture=tools/.state/postgresql117/pgsql/bin
+          mkdir -p "$fixture"
+          for tool in postgres initdb; do
+            ln -s "/usr/lib/postgresql/17/bin/$tool" "$fixture/$tool.exe"
+            "$fixture/$tool.exe" --version | grep -E 'PostgreSQL\) 17\.'
+          done
       - run: python -m pytest -q
         env:
           RUN_PRIVATE_PG_INTEGRATION: '1'
