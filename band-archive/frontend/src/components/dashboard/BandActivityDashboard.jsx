@@ -1,4 +1,5 @@
 import { bandUiPaths } from '../../services/bandUiPaths.js';
+import { seoulToday } from '../../services/bandDateTime.js';
 import { isActiveBandMembership } from '../../services/bandMembership.js';
 import React, { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import Calendar from 'react-calendar';
@@ -24,14 +25,6 @@ import { useQueryDetail } from '../workspace/useQueryDetail.js';
 const requestOptions = (signal) => ({ authenticated: false, optionalAuth: true, signal });
 const DASHBOARD_ERROR = '대시보드를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.';
 const SECTION_ERROR = '이 항목을 불러오지 못했습니다. 다시 시도해 주세요.';
-
-const seoulDate = () => {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(new Date());
-  const part = (type) => parts.find((value) => value.type === type)?.value || '';
-  return `${part('year')}-${part('month')}-${part('day')}`;
-};
 
 const dateKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 const localDateFromKey = (value) => parseIsoDate(value) || new Date();
@@ -177,8 +170,8 @@ const DashboardImage = ({ image, kind, workspaceKey, month, failedUrls, onError 
 
 const BandActivityDashboard = ({ band, api, workspaceKey }) => {
   const canUpload = isActiveBandMembership(band.membership);
-  const [month, setMonth] = useState(() => seoulDate().slice(0, 7));
-  const [selectedDate, setSelectedDate] = useState(() => seoulDate());
+  const [selectedDate, setSelectedDate] = useState(seoulToday);
+  const [month, setMonth] = useState(() => selectedDate.slice(0, 7));
   const [state, setState] = useState({ month: '', loading: true, error: '', pageLoading: false, pageError: '', dashboard: null });
   const epoch = useRef(0);
   const controllers = useRef(new Set());

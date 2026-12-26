@@ -1,14 +1,11 @@
 import { isActiveBandMembership } from '../../services/bandMembership.js';
+export { seoulToday } from '../../services/bandDateTime.js';
 export const PERIODS = ['morning', 'afternoon', 'evening'];
 export const availabilityPath = (bandId, from, to) => `/api/v2/bands/${Number(bandId)}/availability?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
 export const PERIOD_LABELS = { morning: '오전', afternoon: '오후', evening: '저녁' };
 export const STATUS_LABELS = { AVAILABLE: '가능', UNAVAILABLE: '불가능' };
 export const binaryStatus = (value) => value === 'AVAILABLE' ? 'AVAILABLE' : 'UNAVAILABLE';
 export const activeAvailabilityMember = (band) => isActiveBandMembership(band?.membership);
-export const seoulToday = () => {
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
-  return ['year', 'month', 'day'].map((type) => parts.find((part) => part.type === type).value).join('-');
-};
 export const validDay = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value || '') && Number.isFinite(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
 export const dateRange = (from, to) => {
   if (!validDay(from) || !validDay(to) || from > to) return [];

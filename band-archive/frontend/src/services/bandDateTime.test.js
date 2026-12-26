@@ -1,7 +1,27 @@
 import assert from 'node:assert/strict';
 import process from 'node:process';
 import test from 'node:test';
-import { formatInviteCreatedAt } from './bandDateTime.js';
+import { formatInviteCreatedAt, seoulToday } from './bandDateTime.js';
+
+test('Seoul midnight changes the calendar day across leap day, month and year boundaries', () => {
+  const previous = process.env.TZ;
+  try {
+    for (const zone of ['Pacific/Honolulu', 'Pacific/Auckland']) {
+      process.env.TZ = zone;
+      for (const [before, after] of [
+        ['2024-02-28', '2024-02-29'],
+        ['2024-02-29', '2024-03-01'],
+        ['2026-12-31', '2027-01-01'],
+      ]) {
+        assert.equal(seoulToday(new Date(`${before}T14:59:59.999Z`)), before);
+        assert.equal(seoulToday(new Date(`${before}T15:00:00.000Z`)), after);
+      }
+    }
+  } finally {
+    if (previous === undefined) delete process.env.TZ;
+    else process.env.TZ = previous;
+  }
+});
 
 test('invite timestamps display in KST for naive UTC, Zulu, and explicit offsets', () => {
   assert.equal(formatInviteCreatedAt('2026-01-01 00:30:00'), '2026-01-01 09:30 KST');

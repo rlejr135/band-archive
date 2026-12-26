@@ -29,9 +29,18 @@ const kstFormatter = new Intl.DateTimeFormat('en-CA', {
   hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });
 
+const kstParts = (date) => {
+  const { year, month, day, hour, minute } = Object.fromEntries(
+    kstFormatter.formatToParts(date).map(({ type, value }) => [type, value]),
+  );
+  return { dayKey: `${year}-${month}-${day}`, hour, minute };
+};
+
+export const seoulToday = (date = new Date()) => kstParts(date).dayKey;
+
 export const formatInviteCreatedAt = (value) => {
   const date = parseTimestamp(value);
   if (!date) return '시간 정보 없음';
-  const parts = Object.fromEntries(kstFormatter.formatToParts(date).map(({ type, value: part }) => [type, part]));
-  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute} KST`;
+  const { dayKey, hour, minute } = kstParts(date);
+  return `${dayKey} ${hour}:${minute} KST`;
 };
