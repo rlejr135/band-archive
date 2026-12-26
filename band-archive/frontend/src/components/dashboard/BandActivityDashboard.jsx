@@ -183,7 +183,6 @@ const BandActivityDashboard = ({ band, api, workspaceKey }) => {
   const epoch = useRef(0);
   const controllers = useRef(new Set());
   const imageRefreshController = useRef(null);
-  const imageRefreshEpoch = useRef(0);
   const refreshedImages = useRef(new Set());
   const [failedUrls, setFailedUrls] = useState({});
 
@@ -232,7 +231,6 @@ const BandActivityDashboard = ({ band, api, workspaceKey }) => {
       epoch.current += 1;
       activeControllers.forEach((controller) => controller.abort());
       activeControllers.clear();
-      imageRefreshEpoch.current += 1;
       imageRefreshController.current?.abort();
       imageRefreshController.current = null;
     };
@@ -243,16 +241,16 @@ const BandActivityDashboard = ({ band, api, workspaceKey }) => {
   const handleImageError = (kind, image) => {
     const identity = imageKey(workspaceKey, imageMonth, kind, image?.id ?? 'unknown');
     setFailedUrls((previous) => ({ ...previous, [identity]: image?.url || '' }));
-    if (refreshedImages.current.has(identity)) return;
+    if (imageMonth !== month || refreshedImages.current.has(identity)) return;
     refreshedImages.current.add(identity);
-    const token = ++imageRefreshEpoch.current;
+    // One dashboard response renews both the featured and recent image URLs.
+    if (imageRefreshController.current) return;
     const controller = new AbortController();
-    imageRefreshController.current?.abort();
     imageRefreshController.current = controller;
     api.requestJson(bandWorkspacePaths.dashboard(band.id, { month: imageMonth, limit: DASHBOARD_PAGE_SIZE, offset: 0 }), requestOptions(controller.signal))
       .then((response) => {
         const incoming = response?.dashboard;
-        if (!controller.signal.aborted && token === imageRefreshEpoch.current
+        if (!controller.signal.aborted && imageRefreshController.current === controller
           && Number(incoming?.band_id) === Number(band.id) && incoming?.month === imageMonth) {
           setState((previous) => previous.dashboard?.month === imageMonth
             ? { ...previous, dashboard: mergeDashboardImages(previous.dashboard, incoming) }

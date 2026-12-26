@@ -508,6 +508,48 @@ test('image refresh happens once per workspace/month/image and placeholder is no
   } finally { globalThis.fetch = previousFetch; }
 });
 
+for (const status of [200, 500]) {
+  test(`five concurrent image errors share a single dashboard refresh (HTTP ${status})`, async () => {
+    await load();
+    const previousFetch = globalThis.fetch;
+    const refresh = deferred();
+    const dashboard = dashboardData(monthForTest());
+    let reads = 0;
+    globalThis.fetch = async (url) => {
+      const value = String(url);
+      if (value.includes('/by-slug/image-band')) return response({ band: { id: 401, slug: 'image-band', name: '사진 밴드', membership: null } });
+      if (value.includes('/bands/401/dashboard?')) return ++reads === 1 ? response({ dashboard }) : refresh.promise;
+      return response({});
+    };
+    try {
+      const view = render(createElement(ReadOnlyApp, { entry: '/bands/image-band' }));
+      const labels = ['대표 갤러리 사진', '사진 1', '사진 2', '사진 3', '사진 4'];
+      await view.findByAltText(labels[0]);
+      for (const label of labels) {
+        await act(async () => { fireEvent.error(view.getByAltText(label)); });
+      }
+      assert.equal(reads, 2);
+      const renewed = (image) => ({ ...image, url: image.url + '?fresh' });
+      await act(async () => refresh.resolve(response({
+        dashboard: { ...dashboard, featured_gallery: renewed(dashboard.featured_gallery), recent_gallery: dashboard.recent_gallery.map(renewed) },
+      }, status)));
+      if (status === 200) {
+        for (const label of labels) {
+          const image = view.getByAltText(label);
+          assert.match(image.src, /\?fresh$/);
+          await act(async () => { fireEvent.error(image); });
+        }
+      }
+      assert.equal(reads, 2);
+      assert.equal(view.container.querySelectorAll('.activity-image-placeholder').length, 5);
+      assert.ok(view.getByText('이번 달 공지입니다.'));
+    } finally {
+      refresh.resolve(response({}, 500));
+      globalThis.fetch = previousFetch;
+    }
+  });
+}
+
 test('dashboard ignores a late previous-account bundle after an in-place account switch', async () => {
   await load(); const previousFetch = globalThis.fetch; const firstBundle = deferred(); let bandReads = 0;
   globalThis.fetch = async (url) => {
