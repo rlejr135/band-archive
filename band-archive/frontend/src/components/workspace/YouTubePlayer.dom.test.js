@@ -3,14 +3,14 @@ import test, { after, afterEach, before } from 'node:test';
 import { JSDOM } from 'jsdom';
 import { act, cleanup, render } from '@testing-library/react';
 import { createElement as h, StrictMode } from 'react';
-import { createServer } from 'vite';
+import { createTestViteServer } from '../../test/createTestViteServer.js';
 
 const dom = new JSDOM('<!doctype html><body></body>', { url: 'https://practice.test/private' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document });
 let vite;
 let YouTubePlayer;
 before(async () => {
-  vite = await createServer({ envDir: false, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  vite = await createTestViteServer({ envDir: false });
   ({ YouTubePlayer } = await vite.ssrLoadModule('/src/components/workspace/members/YouTubePlayer.jsx'));
 });
 afterEach(() => {

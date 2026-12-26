@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import process from 'node:process';
 import test from 'node:test';
-import { createServer } from 'vite';
+import { createTestViteServer } from '../test/createTestViteServer.js';
 
 // The regression runner supplies ANYTHING_ISOLATED_TEST=1. Synthetic public
 // Vite configuration below never loads dotenv files or calls a real API.
@@ -20,13 +20,7 @@ for (const { name, env, expected } of [
       // define replacement. Set only this public key for this isolated server.
       if (Object.hasOwn(env, 'VITE_API_URL')) process.env.VITE_API_URL = env.VITE_API_URL;
       else delete process.env.VITE_API_URL;
-      vite = await createServer({
-        configFile: false,
-        envDir: false,
-        server: { middlewareMode: true },
-        appType: 'custom',
-        optimizeDeps: { noDiscovery: true },
-      });
+      vite = await createTestViteServer({ configFile: false, envDir: false });
       const configuration = await vite.ssrLoadModule('/src/services/apiConfig.js');
       const { createAuthenticatedApiClient } = await vite.ssrLoadModule('/src/services/authApiClient.js');
       assert.equal(configuration.API_URL, expected);

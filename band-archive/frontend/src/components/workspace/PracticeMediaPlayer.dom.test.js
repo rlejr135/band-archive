@@ -3,7 +3,7 @@ import test, { after, afterEach } from 'node:test';
 import { JSDOM } from 'jsdom';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { createElement as h } from 'react';
-import { createServer } from 'vite';
+import { createTestViteServer } from '../../test/createTestViteServer.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Event: dom.window.Event });
@@ -11,7 +11,7 @@ Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.
 let vite; let Player;
 const load = async () => {
   if (Player) return;
-  vite = await createServer({ envDir: false, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  vite = await createTestViteServer({ envDir: false });
   Player = (await vite.ssrLoadModule('/src/components/common/MediaPlayer.jsx')).default;
 };
 afterEach(() => cleanup());

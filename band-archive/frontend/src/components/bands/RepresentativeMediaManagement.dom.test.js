@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { createServer } from 'vite';
+import { createTestViteServer } from '../../test/createTestViteServer.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Event: dom.window.Event });
@@ -19,7 +19,7 @@ const operator = { user: { id: 'platform-operator' }, getAccessToken: async () =
 let vite; let management; let auth;
 const load = async () => {
   if (management) return;
-  vite = await createServer({ envDir: false, server: { middlewareMode: true }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  vite = await createTestViteServer({ envDir: false });
   management = (await vite.ssrLoadModule('/src/components/bands/RepresentativeMediaManagement.jsx')).RepresentativeMediaManagementRoute;
   auth = await vite.ssrLoadModule('/src/context/AuthContext.jsx');
 };

@@ -3,7 +3,7 @@ import test, { after, afterEach } from 'node:test';
 import { JSDOM } from 'jsdom';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { createElement, StrictMode } from 'react';
-import { createServer } from 'vite';
+import { createTestViteServer } from '../test/createTestViteServer.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Event: dom.window.Event });
@@ -12,7 +12,7 @@ Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.
 let vite; let auth; let bands;
 const load = async () => {
   if (bands) return;
-  vite = await createServer({ envDir: false, server: { middlewareMode: true }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  vite = await createTestViteServer({ envDir: false });
   auth = await vite.ssrLoadModule('/src/context/AuthContext.jsx');
   bands = await vite.ssrLoadModule('/src/context/BandContext.jsx');
 };

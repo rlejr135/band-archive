@@ -5,7 +5,7 @@ import { cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { createServer } from 'vite';
+import { createTestViteServer } from '../../test/createTestViteServer.js';
 import { bandWorkspacePaths } from '../../services/bandWorkspaceApi.js';
 import { normalizeRehearsalType, rehearsalTypeLabel, REHEARSAL_TYPES } from '../../services/rehearsalTypes.js';
 
@@ -18,7 +18,7 @@ let vite; let form; let detail; let screen; let workspaceContext; let policyCont
 const band = { id: 8, slug: 'practice', membership: { role: 'member', status: 'active' }, default_visibility: 'MEMBERS' };
 const load = async () => {
   if (form) return;
-  vite = await createServer({ envDir: false, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  vite = await createTestViteServer({ envDir: false });
   form = (await vite.ssrLoadModule('/src/components/workspace/rehearsals/RehearsalForm.jsx')).RehearsalForm;
   detail = (await vite.ssrLoadModule('/src/components/workspace/rehearsals/RehearsalDetail.jsx')).RehearsalDetail;
   screen = (await vite.ssrLoadModule('/src/components/workspace/rehearsals/RehearsalWorkspace.jsx')).RehearsalWorkspace;

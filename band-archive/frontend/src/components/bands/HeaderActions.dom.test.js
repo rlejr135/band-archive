@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
-import { createServer } from 'vite';
+import { createTestViteServer } from '../../test/createTestViteServer.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Event: dom.window.Event });
@@ -12,7 +12,7 @@ Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.
 let vite; let auth; let bands; let actions;
 const load = async () => {
   if (actions) return;
-  vite = await createServer({ envDir: false, server: { middlewareMode: true }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  vite = await createTestViteServer({ envDir: false });
   auth = await vite.ssrLoadModule('/src/context/AuthContext.jsx');
   bands = await vite.ssrLoadModule('/src/context/BandContext.jsx');
   actions = await vite.ssrLoadModule('/src/components/layout/HeaderActions.jsx');

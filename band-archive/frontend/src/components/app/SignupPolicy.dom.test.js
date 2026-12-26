@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { createElement, StrictMode, useEffect } from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { createServer } from 'vite';
+import { createTestViteServer } from '../../test/createTestViteServer.js';
 import userEvent from '@testing-library/user-event';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' });
@@ -14,7 +14,7 @@ dom.window.HTMLElement.prototype.attachEvent = () => {}; dom.window.HTMLElement.
 let vite; let pages; let policy; let auth; let gate; let challenge; let policyPages; let inviteService; let requireAuth; let inviteRoute;
 const load = async () => {
   if (pages) return;
-  vite = await createServer({ envDir: false, server: { middlewareMode: true }, appType: 'custom', optimizeDeps: { noDiscovery: true }, plugins: [{ name: 'auth-test-double', enforce: 'pre', transform(_code, id) {
+  vite = await createTestViteServer({ envDir: false, plugins: [{ name: 'auth-test-double', enforce: 'pre', transform(_code, id) {
     if (id.replaceAll('\\', '/').endsWith('/src/services/supabase.js')) return 'export const getSupabaseClient = () => globalThis.testSupabase; export const getSupabaseConfigError = () => null;';
   } }] });
   pages = await vite.ssrLoadModule('/src/components/auth/AuthPages.jsx');

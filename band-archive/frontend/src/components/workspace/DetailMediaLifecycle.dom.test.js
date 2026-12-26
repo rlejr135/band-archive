@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event';
 import { createElement as h, StrictMode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { createServer } from 'vite';
+import { createTestViteServer } from '../../test/createTestViteServer.js';
 import { createUploadCompletionStore } from '../../services/uploadCompletionStore.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' });
@@ -16,7 +16,7 @@ dom.window.HTMLElement.prototype.detachEvent = () => {};
 let vite; let context; let auth; let song; let rehearsal;
 const load = async () => {
   if (vite) return;
-  vite = await createServer({ envDir: false, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  vite = await createTestViteServer({ envDir: false });
   context = await vite.ssrLoadModule('/src/components/workspace/WorkspaceContext.jsx');
   auth = await vite.ssrLoadModule('/src/context/AuthContext.jsx');
   song = (await vite.ssrLoadModule('/src/components/workspace/songs/SongDetail.jsx')).SongDetail;

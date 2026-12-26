@@ -6,7 +6,7 @@ import { JSDOM } from 'jsdom';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement } from 'react';
-import { createServer } from 'vite';
+import { createTestViteServer } from '../../test/createTestViteServer.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Event: dom.window.Event });
@@ -14,7 +14,7 @@ Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.
 dom.window.HTMLElement.prototype.attachEvent = () => {};
 dom.window.HTMLElement.prototype.detachEvent = () => {};
 let vite; let module;
-const load = async () => { if (module) return; vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', optimizeDeps: { noDiscovery: true } }); module = await vite.ssrLoadModule('/src/components/workspace/MemberProfile.jsx'); };
+const load = async () => { if (module) return; vite = await createTestViteServer(); module = await vite.ssrLoadModule('/src/components/workspace/MemberProfile.jsx'); };
 after(async () => { await vite?.close(); dom.window.close(); });
 afterEach(() => cleanup());
 const profile = (overrides = {}) => ({ id: 4, name: '기덕', biography: '', positions: [], custom_position: '', profile_revision: 0, is_self: true, can_edit_profile: true, ...overrides });

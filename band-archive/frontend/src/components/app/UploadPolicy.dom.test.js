@@ -5,7 +5,7 @@ import { act, cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { createServer } from 'vite';
+import { createTestViteServer } from '../../test/createTestViteServer.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Event: dom.window.Event });
@@ -20,7 +20,7 @@ const file = (name = 'recording.mp4') => new dom.window.File(['video'], name, { 
 let vite; let upload; let auth; let service; let input; let pages; let workspace; let songScreen; let rehearsalScreen; let bands;
 const load = async () => {
   if (input) return;
-  vite = await createServer({ envDir: false, server: { middlewareMode: true }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  vite = await createTestViteServer({ envDir: false });
   input = await vite.ssrLoadModule('/src/components/common/FileUpload.jsx'); auth = await vite.ssrLoadModule('/src/context/AuthContext.jsx'); upload = await vite.ssrLoadModule('/src/context/UploadContext.jsx'); service = await vite.ssrLoadModule('/src/context/ServicePolicyContext.jsx'); pages = await vite.ssrLoadModule('/src/components/auth/PolicyPages.jsx');
   workspace = await vite.ssrLoadModule('/src/components/workspace/BandWorkspace.jsx'); songScreen = await vite.ssrLoadModule('/src/components/workspace/songs/SongWorkspace.jsx'); rehearsalScreen = await vite.ssrLoadModule('/src/components/workspace/rehearsals/RehearsalWorkspace.jsx');
   bands = await vite.ssrLoadModule('/src/context/BandContext.jsx');

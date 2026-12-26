@@ -3,7 +3,7 @@ import test, { after, afterEach } from 'node:test';
 import { JSDOM } from 'jsdom';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { createElement as h } from 'react';
-import { createServer } from 'vite';
+import { createTestViteServer } from '../../test/createTestViteServer.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement });
@@ -11,7 +11,7 @@ Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.
 let vite; let WorkspaceContext; let useQueryDetail;
 const load = async () => {
   if (vite) return;
-  vite = await createServer({ envDir: false, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  vite = await createTestViteServer({ envDir: false });
   ({ WorkspaceContext } = await vite.ssrLoadModule('/src/components/workspace/WorkspaceContext.jsx'));
   ({ useQueryDetail } = await vite.ssrLoadModule('/src/components/workspace/useQueryDetail.js'));
 };

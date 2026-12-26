@@ -6,7 +6,7 @@ import { cleanup, render, waitFor } from '@testing-library/react';
 import { createElement, StrictMode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { fireEvent } from '@testing-library/react';
-import { createServer } from 'vite';
+import { createTestViteServer } from '../../test/createTestViteServer.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Event: dom.window.Event, FormData: dom.window.FormData, requestAnimationFrame: (callback) => setTimeout(callback, 0) });
@@ -16,7 +16,7 @@ const response = (payload, status = 200) => ({ ok: status >= 200 && status < 300
 let vite; let routes; let auth; let bands; let uploads;
 const load = async () => {
   if (routes) return;
-  vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  vite = await createTestViteServer();
   routes = (await vite.ssrLoadModule('/src/App.jsx')).AppRoutes;
   auth = await vite.ssrLoadModule('/src/context/AuthContext.jsx');
   bands = await vite.ssrLoadModule('/src/context/BandContext.jsx');

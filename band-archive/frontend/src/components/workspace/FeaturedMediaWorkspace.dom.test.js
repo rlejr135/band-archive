@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { createElement as h } from 'react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
-import { createServer } from 'vite';
+import { createTestViteServer } from '../../test/createTestViteServer.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Event: dom.window.Event });
@@ -20,7 +20,7 @@ const row = (id, title, url = '') => ({ id, display_name: title, file_type: 'vid
 const page = (media, more = false) => ({ media, pagination: { has_more: more, next_offset: more ? 25 : null } });
 const load = async () => {
   if (vite) return;
-  vite = await createServer({ envDir: false, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  vite = await createTestViteServer({ envDir: false });
   shell = await vite.ssrLoadModule('/src/components/workspace/BandWorkspace.jsx');
   featured = await vite.ssrLoadModule('/src/components/workspace/featured-media/FeaturedMediaWorkspace.jsx');
   context = await vite.ssrLoadModule('/src/components/workspace/WorkspaceContext.jsx');

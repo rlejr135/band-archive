@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom';
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { createElement as h } from 'react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
-import { createServer } from 'vite';
+import { createTestViteServer } from '../../test/createTestViteServer.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Event: dom.window.Event });
@@ -18,7 +18,7 @@ const authValue = { user: { id: 'account-a' }, getAccessToken: async () => 'toke
 const band = { id: 41, slug: 'alpha', name: 'Alpha', permissions: { can_view_roster: true }, membership: { role: 'member', status: 'active' } };
 const load = async () => {
   if (vite) return;
-  vite = await createServer({ envDir: false, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  vite = await createTestViteServer({ envDir: false });
   shell = await vite.ssrLoadModule('/src/components/workspace/BandWorkspace.jsx');
   detail = await vite.ssrLoadModule('/src/components/workspace/members/MemberDetailWorkspace.jsx');
   playback = await vite.ssrLoadModule('/src/components/workspace/members/PersonalLogPlayback.jsx');

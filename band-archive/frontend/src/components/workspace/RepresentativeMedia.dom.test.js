@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement, Fragment } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { createServer } from 'vite';
+import { createTestViteServer } from '../../test/createTestViteServer.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Event: dom.window.Event });
@@ -20,7 +20,7 @@ const uploadValue = { watch: () => () => {}, retryAudio: async () => {} };
 const band = { id: 41, slug: 'media-band', name: '미디어 밴드', membership: { role: 'owner' }, permissions: {} };
 const load = async () => {
   if (workspace) return;
-  vite = await createServer({ envDir: false, server: { middlewareMode: true }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  vite = await createTestViteServer({ envDir: false });
   workspace = await vite.ssrLoadModule('/src/components/workspace/BandWorkspace.jsx');
   featured = await vite.ssrLoadModule('/src/components/workspace/featured-media/FeaturedMediaWorkspace.jsx');
   auth = await vite.ssrLoadModule('/src/context/AuthContext.jsx');

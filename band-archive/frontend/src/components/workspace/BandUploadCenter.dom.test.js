@@ -5,7 +5,7 @@ import { act, cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement, useContext, useEffect } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { createServer } from 'vite';
+import { createTestViteServer } from '../../test/createTestViteServer.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Event: dom.window.Event, requestAnimationFrame: (callback) => setTimeout(callback, 0) });
@@ -16,7 +16,7 @@ dom.window.HTMLElement.prototype.detachEvent = () => {};
 let vite; let upload; let uploadContext; let authContext;
 const load = async () => {
   if (upload) return;
-  vite = await createServer({ envDir: false, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  vite = await createTestViteServer({ envDir: false });
   upload = await vite.ssrLoadModule('/src/components/common/UploadCenter.jsx');
   uploadContext = await vite.ssrLoadModule('/src/context/UploadContext.jsx');
   authContext = await vite.ssrLoadModule('/src/context/AuthContext.jsx');

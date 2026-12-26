@@ -5,7 +5,7 @@ import { act, cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement, Fragment } from 'react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
-import { createServer } from 'vite';
+import { createTestViteServer } from '../../test/createTestViteServer.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Event: dom.window.Event, FormData: dom.window.FormData });
@@ -16,7 +16,7 @@ const deferred = () => { let resolve; const promise = new Promise((done) => { re
 let vite; let auth; let component; let guard;
 const load = async () => {
   if (component) return;
-  vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  vite = await createTestViteServer();
   auth = await vite.ssrLoadModule('/src/context/AuthContext.jsx');
   component = await vite.ssrLoadModule('/src/components/bands/BandLogoManagement.jsx');
   guard = (await vite.ssrLoadModule('/src/components/layout/RequireAuth.jsx')).default;

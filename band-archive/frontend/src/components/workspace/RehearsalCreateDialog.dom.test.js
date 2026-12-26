@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { after, afterEach } from 'node:test';
 import { JSDOM } from 'jsdom';
-import { createServer } from 'vite';
+import { createTestViteServer } from '../../test/createTestViteServer.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Event: dom.window.Event });
@@ -13,7 +13,7 @@ const { MemoryRouter } = await import('react-router-dom');
 let vite; let Workspace;
 const load = async () => {
   if (vite) return;
-  vite = await createServer({ envDir: false, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true }, plugins: [{ name: 'rehearsal-create-dialog-doubles', enforce: 'pre', transform(_code, id) {
+  vite = await createTestViteServer({ envDir: false, plugins: [{ name: 'rehearsal-create-dialog-doubles', enforce: 'pre', transform(_code, id) {
     const path = id.replaceAll('\\', '/');
     if (path.endsWith('/workspace/WorkspaceContext.jsx')) return 'export const useWorkspace = () => globalThis.__rehearsalDialogWorkspace;';
     if (path.endsWith('/workspace/AvailabilityCalendar.jsx')) return 'export const RehearsalTabs = () => null;';

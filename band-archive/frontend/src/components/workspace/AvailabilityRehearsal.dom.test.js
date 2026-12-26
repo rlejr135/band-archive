@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { createElement } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { createServer } from 'vite';
+import { createTestViteServer } from '../../test/createTestViteServer.js';
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Event: dom.window.Event });
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.window.navigator });
@@ -13,7 +13,7 @@ dom.window.HTMLElement.prototype.attachEvent = () => {}; dom.window.HTMLElement.
 let vite; let workspace; let rehearsalScreen; let auth; let bands;
 const day = '2026-10-17';
 const initialFingerprint = JSON.stringify([0, [12], [[12, 1]]]);
-const load = async () => { if (workspace) return; vite = await createServer({ envDir: false, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } }); workspace = await vite.ssrLoadModule('/src/components/workspace/BandWorkspace.jsx'); rehearsalScreen = await vite.ssrLoadModule('/src/components/workspace/rehearsals/RehearsalWorkspace.jsx'); auth = await vite.ssrLoadModule('/src/context/AuthContext.jsx'); bands = await vite.ssrLoadModule('/src/context/BandContext.jsx'); };
+const load = async () => { if (workspace) return; vite = await createTestViteServer({ envDir: false }); workspace = await vite.ssrLoadModule('/src/components/workspace/BandWorkspace.jsx'); rehearsalScreen = await vite.ssrLoadModule('/src/components/workspace/rehearsals/RehearsalWorkspace.jsx'); auth = await vite.ssrLoadModule('/src/context/AuthContext.jsx'); bands = await vite.ssrLoadModule('/src/context/BandContext.jsx'); };
 const response = (payload, status = 200) => ({ ok: status < 400, status, json: async () => payload });
 const app = () => createElement(auth.AuthContext.Provider, { value: { user: { id: 'user' }, getAccessToken: async () => 'test', refreshSession: async () => 'test', signOut: async () => {} } }, createElement(bands.BandContext.Provider, { value: { activeBands: [] } }, createElement(MemoryRouter, { initialEntries: [`/bands/one/rehearsals?${new URLSearchParams({ create: '1', date: day, period: 'evening', availability: initialFingerprint })}`] }, createElement(Routes, null, createElement(Route, { path: '/bands/:bandSlug', element: createElement(workspace.BandWorkspaceRoute) }, createElement(Route, { path: 'rehearsals', element: createElement(rehearsalScreen.RehearsalWorkspace) }))))));
 const installFetch = ({ changed = false, failPost = false, failPreflightOnce = false } = {}) => {

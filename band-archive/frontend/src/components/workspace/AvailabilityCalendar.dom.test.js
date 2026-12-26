@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { after, afterEach } from 'node:test';
 import { JSDOM } from 'jsdom';
-import { createServer } from 'vite';
+import { createTestViteServer } from '../../test/createTestViteServer.js';
 import { monthDays, seoulToday } from './availabilityState.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' });
@@ -16,7 +16,7 @@ let vite; let Calendar;
 const dates = monthDays(seoulToday().slice(0, 7)); const date = dates[0];
 const snapshot = (overrides = {}) => ({ band_id: 8, generation: 0, last_reset_at: null, can_reset: false, reset_summary: { days: 1, notes: 0 }, members: [{ membership_id: 12, member_id: 777, display_name: '밴드 베이스' }, { membership_id: 13, member_id: 12, display_name: '밴드 보컬' }], days: [{ membership_id: 12, date, morning: 'UNAVAILABLE', afternoon: 'UNKNOWN', evening: 'AVAILABLE', revision: 3 }], notes: [], my_membership_id: 12, ...overrides });
 const band = { id: 8, slug: 'test-band', name: '테스트 밴드', membership: { id: 12, status: 'active', role: 'member' } };
-const load = async () => { if (Calendar) return; vite = await createServer({ envDir: false, server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } }); Calendar = (await vite.ssrLoadModule('/src/components/workspace/AvailabilityCalendar.jsx')).default; };
+const load = async () => { if (Calendar) return; vite = await createTestViteServer({ envDir: false }); Calendar = (await vite.ssrLoadModule('/src/components/workspace/AvailabilityCalendar.jsx')).default; };
 const app = (api, props = {}) => createElement(MemoryRouter, null, createElement(Calendar, { band, api, workspaceKey: '8:user', ...props }));
 const deferred = () => { let resolve; const promise = new Promise((done) => { resolve = done; }); return { promise, resolve }; };
 const slot = (view, day = date, period = 'morning') => view.container.querySelector(`[data-availability-slot][data-date="${day}"][data-period="${period}"]`);

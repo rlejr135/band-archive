@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createServer } from 'vite';
+import { createTestViteServer } from '../../test/createTestViteServer.js';
 
 test('song screen has a direct entry and its legacy workspace export stays compatible', async () => {
-  const vite = await createServer({ envDir: false, server: { middlewareMode: true }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  const vite = await createTestViteServer({ envDir: false });
   try {
     const [direct, legacy] = await Promise.all([
       vite.ssrLoadModule('/src/components/workspace/songs/SongWorkspace.jsx'),

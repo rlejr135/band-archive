@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom';
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { createServer } from 'vite';
+import { createTestViteServer } from '../../test/createTestViteServer.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Event: dom.window.Event });
@@ -13,7 +13,7 @@ let vite;
 after(async () => { cleanup(); await vite?.close(); dom.window.close(); });
 
 test('current write, upload, edit, comment and vote surfaces agree on membership activity', async () => {
-  vite = await createServer({ envDir: false, server: { middlewareMode: true }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  vite = await createTestViteServer({ envDir: false });
   const load = (path) => vite.ssrLoadModule(`/src/${path}`);
   const workspace = await load('components/workspace/WorkspaceContext.jsx');
   const auth = await load('context/AuthContext.jsx');

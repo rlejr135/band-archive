@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement } from 'react';
-import { createServer } from 'vite';
+import { createTestViteServer } from '../../test/createTestViteServer.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Event: dom.window.Event });
@@ -14,7 +14,7 @@ const response = (payload, status = 200) => ({ ok: status >= 200 && status < 300
 const deferred = () => { let resolve; let reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; };
 const user = userEvent.setup({ document: dom.window.document });
 let vite; let removal; let auth;
-const load = async () => { if (removal) return; vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', optimizeDeps: { noDiscovery: true } }); removal = await vite.ssrLoadModule('/src/components/bands/MemberRemoval.jsx'); auth = await vite.ssrLoadModule('/src/context/AuthContext.jsx'); };
+const load = async () => { if (removal) return; vite = await createTestViteServer(); removal = await vite.ssrLoadModule('/src/components/bands/MemberRemoval.jsx'); auth = await vite.ssrLoadModule('/src/context/AuthContext.jsx'); };
 after(async () => { await vite?.close(); dom.window.close(); }); afterEach(() => cleanup());
 const account = (id = 'owner', generation = 0) => ({ user: { id }, authGeneration: generation, getAccessToken: async () => id, refreshSession: async () => id, loading: false });
 const target = { id: 42, band_id: 7, role: 'member', status: 'active', member_name: '<밴드 이름>', can_remove_from_band: true };

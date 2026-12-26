@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement } from 'react';
-import { createServer } from 'vite';
+import { createTestViteServer } from '../../test/createTestViteServer.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Event: dom.window.Event });
@@ -12,7 +12,7 @@ Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.
 dom.window.HTMLElement.prototype.attachEvent = () => {}; dom.window.HTMLElement.prototype.detachEvent = () => {};
 const response = (payload, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => payload });
 let vite; let auth; let DeleteAction;
-const load = async () => { if (DeleteAction) return; vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', optimizeDeps: { noDiscovery: true } }); auth = await vite.ssrLoadModule('/src/context/AuthContext.jsx'); DeleteAction = (await vite.ssrLoadModule('/src/components/workspace/BandDeleteAction.jsx')).BandDeleteAction; };
+const load = async () => { if (DeleteAction) return; vite = await createTestViteServer(); auth = await vite.ssrLoadModule('/src/context/AuthContext.jsx'); DeleteAction = (await vite.ssrLoadModule('/src/components/workspace/BandDeleteAction.jsx')).BandDeleteAction; };
 after(async () => { await vite?.close(); dom.window.close(); }); afterEach(() => cleanup());
 
 test('owner delete action follows the trusted task id and refreshes only after async completion', async () => {
