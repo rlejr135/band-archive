@@ -179,6 +179,7 @@ class _ReservedReportOutput:
     def __init__(self, path: Path):
         self.destination = _report_destination(path)
         self.descriptor = -1
+        self._inode_guard = None
         self.temporary: Path | None = None
         self._temporary_identity: tuple[int, int] | None = None
         self.published = False
@@ -195,6 +196,10 @@ class _ReservedReportOutput:
             self.descriptor = descriptor
             self.temporary = Path(temporary_name)
             self._temporary_identity = _file_identity(os.fstat(self.descriptor))
+            # POSIX can recycle an unlinked inode as soon as its last handle
+            # closes. Keep it pinned past the writer close through cleanup.
+            if os.name == "posix":
+                self._inode_guard = os.fdopen(os.dup(self.descriptor), "rb", buffering=0)
             if _path_identity(self.temporary) != self._temporary_identity:
                 raise RehearsalError("report output temporary identity changed")
             if hasattr(os, "fchmod"):
@@ -267,9 +272,20 @@ class _ReservedReportOutput:
         if not self.published or self.sha256 is None:
             raise RehearsalError("report output was not published before target commit")
         self.retained = True
+        if self._inode_guard is not None:
+            self._inode_guard.close()
         return self.sha256
 
     def abort(self) -> None:
+        try:
+            self._cleanup()
+        finally:
+            if self._inode_guard is not None:
+                # A second abort must not reuse the identity after unpinning.
+                self._destination_linked = False
+                self._inode_guard.close()
+
+    def _cleanup(self) -> None:
         if self.descriptor >= 0:
             os.close(self.descriptor)
             self.descriptor = -1
