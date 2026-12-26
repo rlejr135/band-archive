@@ -67,10 +67,16 @@ jobs:
           # and test code intact while running the native tools as a non-root user.
           fixture=tools/.state/postgresql117/pgsql/bin
           mkdir -p "$fixture"
-          for tool in postgres initdb; do
-            ln -s "/usr/lib/postgresql/17/bin/$tool" "$fixture/$tool.exe"
-            "$fixture/$tool.exe" --version | grep -E 'PostgreSQL\) 17\.'
-          done
+          pg=/usr/lib/postgresql/17/bin
+          "$pg/postgres" --version | grep -E 'PostgreSQL\) 17\.'
+          "$pg/initdb" --version | grep -E 'PostgreSQL\) 17\.'
+          ln -s "$pg/initdb" "$fixture/initdb.exe"
+          # Fixtures use loopback TCP. No socket in the system cluster directory.
+          cat > "$fixture/postgres.exe" <<'SH'
+          #!/bin/sh
+          exec /usr/lib/postgresql/17/bin/postgres -c unix_socket_directories= "$@"
+          SH
+          chmod +x "$fixture/postgres.exe"
       - run: python -m pytest -q
         env:
           RUN_PRIVATE_PG_INTEGRATION: '1'
